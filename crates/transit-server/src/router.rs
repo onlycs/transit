@@ -23,7 +23,7 @@ struct RouteThunk<S> {
 
 #[derive(Default)]
 pub struct Router<S: Send + Sync + 'static> {
-    state: Arc<S>,
+    pub state: Arc<S>,
     routes: HashMap<RouteId, RouteThunk<S>>,
 }
 
