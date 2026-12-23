@@ -7,7 +7,9 @@ use futures::{
     future::{self, Either},
 };
 use tracing::{debug, trace, warn};
-use transit_core::frame::{self, MAX_ALLOWED_FRAME_LEN, MIN_FRAME_LEN, MessageId, RouteId};
+use transit_core::frame::{
+    self, Buffer, MAX_FRAME_LEN, MessageId, MetaResponse, QFRAME_OVERHEAD, RouteId,
+};
 use transit_rt::{Runtime, cancel::CancellationToken};
 
 use crate::{router::Router, transport::ServerTransport};
@@ -69,13 +71,13 @@ pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
     warn!("panic = \"abort\": a panicking handler will take down the whole server");
 
     assert!(
-        serve_opts.max_frame_len >= MIN_FRAME_LEN,
-        "Max frame len is too short, must be at least {MIN_FRAME_LEN}"
+        serve_opts.max_frame_len >= QFRAME_OVERHEAD,
+        "Max frame len is too short, must be at least {QFRAME_OVERHEAD}"
     );
 
     assert!(
-        serve_opts.max_frame_len <= MAX_ALLOWED_FRAME_LEN,
-        "Max frame len is too long, can be at most {MAX_ALLOWED_FRAME_LEN}"
+        serve_opts.max_frame_len <= MAX_FRAME_LEN,
+        "Max frame len is too long, can be at most {MAX_FRAME_LEN}"
     );
 
     let mut listener = Tr::listen::<Rt>(listen_opts).await?;
@@ -135,14 +137,14 @@ pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
                     break;
                 };
 
-                let mut fr = pin!(frame::next::<Rt, _>(&mut read, serve_opts.max_frame_len));
+                let mut framejob = pin!(frame::next::<Rt, _>(&mut read, serve_opts.max_frame_len));
                 let next = loop {
                     let wait = match draining {
                         true => serve_opts.goaway_grace,
                         false => serve_opts.idle_timeout,
                     };
 
-                    match future::select(fr.as_mut(), pin!(Rt::sleep(wait))).await {
+                    match future::select(framejob.as_mut(), pin!(Rt::sleep(wait))).await {
                         Either::Left((next, _)) => break Some(next),
                         Either::Right(_) if in_flight.count() > 1 => {
                             draining = false;
@@ -156,8 +158,11 @@ pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
                             if tx
                                 .clone()
                                 .send(
-                                    frame::pframe_encode(&MessageId::empty_goaway(), &[])
-                                        .expect("Just a message id, shouldn't be too long"),
+                                    frame::pwframe_encode(
+                                        &MessageId::empty(MetaResponse::new(true, false)),
+                                        &[],
+                                    )
+                                    .expect("Just a message id, shouldn't be too long"),
                                 )
                                 .await
                                 .is_err()
@@ -173,8 +178,8 @@ pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
                     break;
                 };
 
-                let fr = match next {
-                    Ok(fr) => fr,
+                let frame = match next {
+                    Ok(frame) => frame,
                     Err(frame::FrameIOError::Read { source, .. })
                         if source.kind() == io::ErrorKind::UnexpectedEof =>
                     {
@@ -196,8 +201,7 @@ pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
                 let tx = tx.clone();
                 let in_flight: InFlightCounter = in_flight.acq();
 
-                let routeid_end = frame::MESSAGE_ID_LEN + size_of::<RouteId>();
-                if fr.len() < routeid_end {
+                if frame.len() < QFRAME_OVERHEAD {
                     warn!("Request frame too short, closing connection");
                     notify.cancel();
                     break;
@@ -207,32 +211,32 @@ pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
                     let _permit = permit;
                     let _in_flight = in_flight;
 
-                    let msgid = &fr[..frame::MESSAGE_ID_LEN].try_into().unwrap();
-                    let route_id = &fr[frame::MESSAGE_ID_LEN..routeid_end].try_into().unwrap();
-                    let data = &fr[routeid_end..];
+                    let mut dframe = frame.as_slice();
+                    let mut msgid = MessageId::from(u64::from_le_bytes(dframe.consume_array()));
+                    let route_id = RouteId::from_le_bytes(dframe.consume_array());
 
-                    let mut msgid: MessageId = *msgid;
                     trace!(msgid = hex::encode(msgid.to_bytes()), "Received request");
 
-                    let route_id = RouteId::from_le_bytes(*route_id);
                     let result = match msgid.has_equivalent_stability() {
-                        true => match router.run(route_id, data, serve_opts.max_frame_len).await {
-                            Some(result) => result,
-                            None => {
-                                msgid.set_unknown_route(true);
-                                vec![]
+                        true => {
+                            match router.run(route_id, dframe, serve_opts.max_frame_len).await {
+                                Some(result) => result,
+                                None => {
+                                    msgid.set_meta(MetaResponse::new(false, true));
+                                    vec![]
+                                }
                             }
-                        },
+                        }
                         false => {
                             msgid.set_stability();
                             vec![]
                         }
                     };
 
-                    let buf = frame::pframe_encode(&msgid, result.as_slice())
+                    let wframe = frame::pwframe_encode(&msgid, result.as_slice())
                         .expect("We already checked for this in the asserts at the beginning of the function");
 
-                    let Ok(_) = tx.clone().send(buf).await else {
+                    let Ok(_) = tx.clone().send(wframe).await else {
                         warn!("Rx was dropped, closing connection.");
                         notify.cancel();
                         return;

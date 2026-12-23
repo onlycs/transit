@@ -1,5 +1,16 @@
 pub mod client;
+mod dispatch;
 pub mod rt;
+
+pub use dispatch::on;
+
+/// Re-exports used by code generated from `transit_macros`. Not public API.
+#[doc(hidden)]
+pub mod __private {
+    pub use js_sys;
+    pub use serde_wasm_bindgen;
+    pub use wasm_bindgen_futures;
+}
 
 use std::{rc::Rc, time::Duration};
 

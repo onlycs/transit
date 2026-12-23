@@ -27,7 +27,7 @@ No protobuf, no codegen. Your Rust is the schema; done.
 - **Route IDs are hashes of the types.** `xxh3(name + request type + response type)`. If you change a struct on the server and forget to update a client, you get "unknown route" instead of cursed garbage you spend half a year debugging. This is honestly the main reason Transit exists.
 - **Doesn't care about your runtime.** The runtime trait is two functions, write your own if you want.
 - **Doesn't care about your transport, either.** TCP, TLS on top of whatever (mTLS too if you're into that), websockets. Also a trait.
-- **Other languages just work.** `route!` spits out uniffi bindings (Kotlin, Swift, etc) and typescript stuff for the browser.
+- **Other languages just work.** `route!` spits out uniffi bindings (Go, Swift, Kotlin, Python) and typescript stuff for the browser.
 
 ## stuff it does that you don't have to think about
 
@@ -39,7 +39,7 @@ No protobuf, no codegen. Your Rust is the schema; done.
 
 ## What does transit _not_ do?
 
-- streaming or server push (yet, but I won't implement client-to-server streams, that's kinda useless).
+- streaming or server push (yet; `dispatch!` is the start of push, but I won't implement client-to-server streams, that's kinda useless).
 - compression (yet).
 - schema files for non-Rust people.
 - connection striping/inverse multiplexing/splitting a request across TcpStreams to make it go faster (if I do this, it will not be anytime soon).
@@ -53,7 +53,7 @@ No protobuf, no codegen. Your Rust is the schema; done.
 cargo new --lib src-proto
 ```
 
-## 2. Add a ton of dependencies and features (I might remove the need for some of this later):
+## 2. Add some dependencies and features
 
 ```toml
 [package]
@@ -66,44 +66,29 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 
 [features]
 default = []
-uniffi = [
-    "dep:uniffi",
-    "dep:transit-client",
-    "dep:transit-ffi",
-    "dep:transit-tls",
-    "transit-core/uniffi",
-]
+uniffi = ["dep:uniffi", "dep:transit-ffi", "dep:async-trait", "transit-core/uniffi"]
 nightly = [
     "transit-core/nightly",
-    "snafu/unstable-provider-api",
-    "transit-client?/nightly",
-    "transit-tls?/nightly",
     "transit-ffi?/nightly",
     "transit-wasm/nightly",
 ]
 
 [dependencies]
-bitcode = "0.6.9"
-serde = { version = "1.0", features = ["derive"] }
-snafu = { version = "0.9.2" }
-transit-ffi = { git = "https://codeberg.org/tendulkar/transit", optional = true }
-transit-client = { git = "https://codeberg.org/tendulkar/transit", optional = true }
 transit-core = { git = "https://codeberg.org/tendulkar/transit" }
-transit-tls = { git = "https://codeberg.org/tendulkar/transit", optional = true }
-type-signature = "0.1.3"
-xxhash-rust = { version = "0.8.18", features = ["const_xxh3"] }
+transit-ffi = { git = "https://codeberg.org/tendulkar/transit", optional = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 uniffi = { version = "=0.31.0", optional = true, features = ["cli"] }
+async-trait = { version = "0.1", optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
+transit-core = { git = "https://codeberg.org/tendulkar/transit", features = ["wasm"] }
 transit-wasm = { git = "https://codeberg.org/tendulkar/transit" }
-serde-wasm-bindgen = "0.6.5"
 tsify = { version = "0.5.8", default-features = false, features = ["js"] }
-js-sys = "0.3"
 wasm-bindgen = "0.2.128"
-wasm-bindgen-futures = "0.4.78"
 ```
+
+`uniffi`, `async-trait` (uniffi needs it for `dispatch!` handlers), `tsify` and `wasm-bindgen` are the only ones the macros can't hide from you: their own generated code names them directly.
 
 ## 3. Do a little bit of this in your `lib.rs`
 
@@ -147,7 +132,16 @@ error! {
 route! {
     MyRoute(MyEnum) -> Result<MyStruct, MyError>;
 }
+
+// Server → client calls. Same syntax, plus `use` to make a route work both ways.
+dispatch! {
+    Notify(MyStruct) -> Result<(), MyError>;
+    use MyRoute;                                     // a route! earlier in this module
+    // use OtherRoute(Req) -> Result<Resp, OtherError>; // a route! somewhere else: restate it
+}
 ```
+
+Dispatch is a work in progress: clients can register handlers (`client.dispatch().on::<Notify, _, _>(handler)` in Rust, `on_notify` in uniffi bindings and the browser), but the server can't send them yet.
 
 # How do I server?
 
@@ -333,21 +327,38 @@ let client = TransitClient::<RtTokio, TransitTls<TransitTcp>>::connect(
 - Reconnecting is lazy. If the connection died, the _next_ request reconnects. Requests that were in flight when it died fail with "request closed" and don't get retried. Retry them yourself if you care.
 - Client and server need the same `unstable` setting, or every request fails. (again, more on this later)
 
-## Uniffi
+## Uniffi (Go, Swift, Kotlin, Python)
 
-You already did the annoying part in the crazy long Cargo.toml in your protocol crate.
+Add a `uniffi-bindgen` binary to your protocol crate (`src/bin/uniffi-bindgen.rs`, `fn main() { uniffi::uniffi_bindgen_main() }`, with `required-features = ["uniffi"]`), then:
 
 ```sh
 cd src-proto
-cargo build --release --features uniffi  # Build with uniffi
-uniffi-bindgen-go target/release/libmy_proto.so -o ../path/to/bindings -c ../path/to/uniffi.toml # Generate your bindings (use a different uniffi-bindgen for other languages). Ensure compatibility with uniffi 0.31.0, or things break.
-
-# Now build your application. This is language dependent, and there are too many languages for me to cover. Go look at the uniffi documentation.
+cargo build --release --features uniffi
+cargo run --features uniffi --bin uniffi-bindgen -- generate --library target/release/libmy_proto.so --language kotlin --out-dir ../bindings/kotlin  # or swift, python
+uniffi-bindgen-go --library target/release/libmy_proto.so --out-dir ../bindings/go  # Go; must match uniffi 0.31.0
 ```
+
+You get three modules: yours, `transit` (connect, `Transit`, `TransitError`, logging) and `transit_core` (`InternalError`).
+
+For `route! { GetUser(UserId) -> Result<User, GetUserError>; }`:
+
+- `route_get_user(client, request)`: `async`/`suspend`, or blocking in Go. It fails with `GetUserFfiError`: `Protocol` (your error) or `Transit` (connect failures, timeouts, ...). Errors have `display()` and `report()`.
+
+For `dispatch! { Notify(Message) -> Result<(), NotifyError>; }`, implement `NotifyHandler` and register it:
+
+```kotlin
+class OnNotify : NotifyHandler {
+    override suspend fun handle(request: Message) { /* ... */ }
+}
+onNotify(client, OnNotify())
+```
+
+Same shape everywhere: `async def handle` in Python, `func handle(request:) async throws` in Swift, `Handle(request) error` in Go. An exception your handler throws that isn't a `NotifyError` becomes an `InternalError` for the server.
 
 ### Things to know
 
 - Everything is `suspend` / `async`. You don't need a Rust runtime on your side, the FFI client brings its own executor thread.
+- Python bindings import each other relatively, so put the generated files (and the `.so`) in a package.
 - FFI is TCP or TCP+TLS only. No websockets. You want other stuff, make it yourself, it's easy.
 - Logs go to stdout. On Android that's nowhere. Sorry. You want it somewhere else? Bring your own `tracing_subscriber`.
 

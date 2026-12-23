@@ -1,12 +1,12 @@
-use std::{collections::HashMap, mem, panic::AssertUnwindSafe, sync::Arc};
+use std::{collections::HashMap, panic::AssertUnwindSafe, sync::Arc};
 
 use futures::FutureExt;
 use snafu::prelude::*;
 use tracing::{debug, error, info, trace, warn};
 use transit_core::{
     InternalError, InternalSnafu, Route,
-    frame::{MessageId, RouteId},
-    route::{FromInternal, RouteExt},
+    frame::{PFRAME_OVERHEAD, QFRAME_OVERHEAD, RouteId},
+    route::{FromInternal, RoutableExt},
 };
 use transit_rt::send::ArchBoxFuture;
 
@@ -28,24 +28,24 @@ pub struct Router<S: Send + Sync + 'static> {
 }
 
 impl<S: Send + Sync + 'static> Router<S> {
-    pub fn new(state: S) -> Router<S> {
+    pub fn new(state: Arc<S>) -> Router<S> {
         Self {
-            state: Arc::new(state),
+            state,
             routes: HashMap::new(),
         }
     }
 
     pub fn stateless() -> Router<()> {
-        Router::new(())
+        Router::new(Arc::default())
     }
 
     pub fn route<R: Route, F: Future<Output = R::Response> + Send + 'static>(
         self,
         handler: fn(R::Request, Arc<S>) -> F,
     ) -> Self {
-        self.insert::<R, _>(move |bytes, state| {
+        self.insert::<R, _>(move |dframe, state| {
             Box::pin(async move {
-                let req: R::Request = bitcode::decode(bytes).context(InternalSnafu)?;
+                let req: R::Request = bitcode::decode(dframe).context(InternalSnafu)?;
                 Ok(bitcode::encode(&handler(req, state).await))
             })
         })
@@ -55,9 +55,9 @@ impl<S: Send + Sync + 'static> Router<S> {
         self,
         handler: fn(R::Request) -> F,
     ) -> Self {
-        self.insert::<R, _>(move |bytes, _| {
+        self.insert::<R, _>(move |dframe, _| {
             Box::pin(async move {
-                let req: R::Request = bitcode::decode(bytes).context(InternalSnafu)?;
+                let req: R::Request = bitcode::decode(dframe).context(InternalSnafu)?;
                 Ok(bitcode::encode(&handler(req).await))
             })
         })
@@ -97,7 +97,7 @@ impl<S: Send + Sync + 'static> Router<S> {
     pub(crate) async fn run<'a>(
         &'a self,
         route_id: RouteId,
-        data: &'a [u8],
+        dframe: &'a [u8],
         max_frame_len: usize,
     ) -> Option<Vec<u8>> {
         let route_hex = hex::encode(route_id.to_le_bytes());
@@ -110,24 +110,24 @@ impl<S: Send + Sync + 'static> Router<S> {
             return None;
         };
 
-        trace!(route = route_hex, len = data.len(), "Running route");
+        trace!(route = route_hex, len = dframe.len(), "Running route");
 
-        if data.len() > max_frame_len {
+        if QFRAME_OVERHEAD + dframe.len() > max_frame_len {
             return Some(internal_ser(InternalError {
                 message: "request too large".to_string(),
             }));
         }
 
-        let res = AssertUnwindSafe(runner(data, Arc::clone(&self.state)))
+        let res = AssertUnwindSafe(runner(dframe, Arc::clone(&self.state)))
             .catch_unwind()
             .await;
 
-        let bytes = match res {
-            Ok(Ok(bytes)) if bytes.len() + mem::size_of::<MessageId>() <= max_frame_len => bytes,
-            Ok(Ok(bytes)) => {
+        let dframe = match res {
+            Ok(Ok(dframe)) if PFRAME_OVERHEAD + dframe.len() <= max_frame_len => dframe,
+            Ok(Ok(dframe)) => {
                 warn!(
                     route = route_hex,
-                    len = bytes.len(),
+                    len = dframe.len(),
                     "Response too large, returning internal error"
                 );
                 internal_ser(InternalError {
@@ -143,8 +143,8 @@ impl<S: Send + Sync + 'static> Router<S> {
             }
         };
 
-        trace!(route = route_hex, len = bytes.len(), "Route responded");
+        trace!(route = route_hex, len = dframe.len(), "Route responded");
 
-        Some(bytes)
+        Some(dframe)
     }
 }

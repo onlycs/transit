@@ -12,11 +12,14 @@ use futures::{
 use snafu::prelude::*;
 use tracing::trace;
 use transit_core::{
-    frame::{self, FrameTooLong, MessageError, MessageId, MessageIdTail},
-    route::RouteExt,
+    Route,
+    frame::{self, FrameTooLong, MessageId, MessageIdTail},
+    route::RoutableExt,
 };
 use transit_macros::core_error;
 use transit_rt::cancel::CancellationToken;
+
+use crate::threads::MessageError;
 
 #[core_error]
 pub enum RequestError {
@@ -55,13 +58,13 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
-    pub(crate) async fn route<R: RouteExt>(
+    pub(crate) async fn route<R: Route>(
         &self,
         q: R::Request,
         id: MessageId,
     ) -> Result<R::Response, ConnectionError> {
-        let data = bitcode::encode(&q);
-        let buf = frame::qframe_encode(id, R::ID, data)?;
+        let dframe = bitcode::encode(&q);
+        let wframe = frame::qwframe_encode(id, R::ID, dframe)?;
         let (tx, rx) = oneshot::channel();
 
         trace!(
@@ -70,13 +73,13 @@ impl Connection {
             "Sending request"
         );
 
-        let res = self
+        let dframe = self
             .closed
             .run_until_cancelled(async move {
                 let _permit = self.permits.acquire().await;
 
                 self.registry.lock().await.insert(id.tail(), tx);
-                self.write_tx.clone().send(buf).await.context(SendSnafu)?;
+                self.write_tx.clone().send(wframe).await.context(SendSnafu)?;
                 rx.await.context(TxSnafu)
             })
             .await
@@ -84,7 +87,7 @@ impl Connection {
             .context(RequestSnafu)?
             .context(ProtocolSnafu)?;
 
-        let res = bitcode::decode(&res).context(DecodeSnafu)?;
+        let res = bitcode::decode(&dframe).context(DecodeSnafu)?;
 
         Ok(res)
     }

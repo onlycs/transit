@@ -1,24 +1,26 @@
 #![cfg_attr(feature = "nightly", feature(error_generic_member_access))]
 
 pub mod connection;
+pub mod dispatch;
 mod threads;
 pub mod transport;
 
 use std::{marker, sync::Arc, time::Duration};
 
 use async_lock::Semaphore;
-use futures::{AsyncReadExt, StreamExt, channel::mpsc, lock::Mutex};
+use futures::{AsyncReadExt, channel::mpsc, lock::Mutex};
 use snafu::{AsErrorSource, prelude::*};
 use tracing::{debug, info};
 use transit_core::{
-    Route,
-    frame::{self, FrameLen, MAX_ALLOWED_FRAME_LEN, MIN_FRAME_LEN, MessageId},
+    DispatchRx, InternalSnafu, Routable, Route,
+    frame::{self, MAX_FRAME_LEN, MessageId, MetaRequest, PFRAME_OVERHEAD},
 };
 use transit_macros::core_error;
-use transit_rt::{Runtime, cancel::CancellationToken};
+use transit_rt::{Runtime, cancel::CancellationToken, send::ArchSend};
 
 use crate::{
     connection::{Connection, ConnectionError, Registry},
+    dispatch::DispatchRegistry,
     transport::ClientTransport,
 };
 
@@ -58,6 +60,7 @@ pub struct TransitClient<Rt: Runtime, Tr: ClientTransport> {
     connection: Mutex<Arc<Connection>>,
     connect_opts: Tr::ConnectOptions,
     client_opts: ClientOptions,
+    dispatch: Arc<DispatchRegistry>,
     _rt: marker::PhantomData<Rt>,
 }
 
@@ -67,7 +70,14 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
 
         if conn.closed.is_cancelled() {
             info!("Connection closed, reconnecting");
-            *conn = Arc::new(Self::_connect(&self.connect_opts, &self.client_opts).await?);
+            *conn = Arc::new(
+                Self::_connect(
+                    &self.connect_opts,
+                    &self.client_opts,
+                    Arc::clone(&self.dispatch),
+                )
+                .await?,
+            );
         }
 
         Ok(Arc::clone(&conn))
@@ -76,38 +86,30 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
     async fn _connect(
         connect: &Tr::ConnectOptions,
         client: &ClientOptions,
+        reg: Arc<DispatchRegistry>,
     ) -> Result<Connection, Tr::ConnectError> {
         let registry = Arc::new(Mutex::new(Registry::default()));
         let notify = CancellationToken::default();
         let (read, write) = Tr::connect::<Rt>(connect.clone()).await?.split();
         let (tx, rx) = mpsc::unbounded::<Vec<u8>>();
+        let (dtx, drx) = mpsc::unbounded::<Vec<u8>>();
 
-        let rx = Box::pin(rx.filter({
-            let registry = Arc::clone(&registry);
-
-            move |buf| {
-                let registry = Arc::clone(&registry);
-                let msgid = buf
-                    .get(size_of::<FrameLen>()..size_of::<FrameLen>() + frame::MESSAGE_ID_LEN)
-                    .and_then(|bytes| MessageId::try_from(bytes).ok());
-
-                async move {
-                    match msgid {
-                        Some(id) => registry.lock().await.contains_key(&id.tail()),
-                        None => true,
-                    }
-                }
-            }
-        }));
-
-        Rt::spawn(threads::pframe_decode_thread::<Rt, _>(
+        Rt::spawn(threads::frame_decode_thread::<Rt, _, _>(
             read,
             client.max_response_len,
             Arc::clone(&registry),
+            dtx,
             notify.clone(),
         ));
 
         Rt::spawn(frame::encode_thread::<Rt, _, _>(write, rx, notify.clone()));
+
+        Rt::spawn(threads::dispatch_thread::<Rt, _, _>(
+            drx,
+            tx.clone(),
+            reg,
+            notify.clone(),
+        ));
 
         debug!("Connection established");
 
@@ -124,7 +126,7 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         q: R::Request,
     ) -> Result<R::Response, RouteError<Tr::ConnectError>> {
         let conn = self.connection().await.context(ConnectSnafu)?;
-        let id = MessageId::generate().context(MessageIdSnafu)?;
+        let id = MessageId::generate(MetaRequest::default()).context(MessageIdSnafu)?;
         let timeout = self.client_opts.timeout;
 
         match transit_rt::timeout::<Rt, _>(timeout, conn.route::<R>(q, id)).await {
@@ -142,24 +144,50 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         }
     }
 
+    pub async fn on<D: DispatchRx, F, Fut>(&self, rx: D, f: F)
+    where
+        F: Fn(<D::Dispatch as Routable>::Request) -> Fut + Send + Sync + 'static,
+        Fut: Future<Output = <D::Dispatch as Routable>::Response> + ArchSend + 'static,
+    {
+        self.dispatch
+            .add(
+                rx.id(),
+                Arc::new(
+                    move |req| match bitcode::decode(req).context(InternalSnafu) {
+                        Ok(dser) => {
+                            let fut = f(dser);
+                            Box::pin(async move { bitcode::encode(&fut.await) })
+                        }
+                        Err(internal) => Box::pin(async move { bitcode::encode(&internal) }),
+                    },
+                ),
+            )
+            .await;
+    }
+
     pub async fn connect(
         connect: Tr::ConnectOptions,
         client: ClientOptions,
     ) -> Result<Self, Tr::ConnectError> {
         assert!(
-            client.max_response_len >= MIN_FRAME_LEN,
-            "Max response len is too short, must be at least {MIN_FRAME_LEN}"
+            client.max_response_len >= PFRAME_OVERHEAD,
+            "Max response len is too short, must be at least {PFRAME_OVERHEAD}"
         );
 
         assert!(
-            client.max_response_len <= MAX_ALLOWED_FRAME_LEN,
-            "Max response len is too long, can be at most {MAX_ALLOWED_FRAME_LEN}"
+            client.max_response_len <= MAX_FRAME_LEN,
+            "Max response len is too long, can be at most {MAX_FRAME_LEN}"
         );
 
+        let dsp = Arc::default();
+
         Ok(Self {
-            connection: Mutex::new(Arc::new(Self::_connect(&connect, &client).await?)),
+            connection: Mutex::new(Arc::new(
+                Self::_connect(&connect, &client, Arc::clone(&dsp)).await?,
+            )),
             connect_opts: connect,
             client_opts: client,
+            dispatch: dsp,
             _rt: marker::PhantomData,
         })
     }

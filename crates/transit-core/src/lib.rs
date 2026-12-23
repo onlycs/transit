@@ -1,12 +1,26 @@
 #![cfg_attr(feature = "nightly", feature(error_generic_member_access))]
 
+extern crate self as transit_core;
+
+pub mod dispatch;
 pub mod error;
 pub mod frame;
 pub mod route;
 
+pub use dispatch::DispatchRx;
 pub use error::private::{InternalError, InternalErrorCtx::InternalSnafu};
-pub use route::Route;
-pub use transit_macros::{constvar, error, error_shard, oneof, record, route};
+pub use route::{Dispatch, Routable, Route};
+pub use transit_macros::{constvar, dispatch, error, error_shard, oneof, record, route};
+
+#[doc(hidden)]
+pub mod __private {
+    pub use bitcode;
+    #[cfg(feature = "wasm")]
+    pub use serde;
+    pub use snafu;
+    #[cfg(feature = "stable")]
+    pub use type_signature;
+}
 
 #[cfg(all(
     target_family = "wasm",

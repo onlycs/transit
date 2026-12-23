@@ -5,7 +5,7 @@ use std::{self, fmt, sync::Arc};
 use snafu::Snafu;
 use transit_async_io::RtAsyncIo;
 use transit_client::{ClientOptions, TransitClient};
-use transit_core::Route;
+use transit_core::{DispatchRx, Routable, Route};
 use transit_tcp::TransitTcp;
 use transit_tls::{
     TransitTls,
@@ -76,6 +76,18 @@ impl Transit {
         match self {
             Self::Tls(tls) => tls.route::<R>(q).await.map_err(TransitError::from),
             Self::NoTls(notls) => notls.route::<R>(q).await.map_err(TransitError::from),
+        }
+    }
+
+    pub async fn on<D, F, H>(&self, rx: D, handler: H)
+    where
+        D: DispatchRx,
+        F: Future<Output = <D::Dispatch as Routable>::Response> + Send + 'static,
+        H: Fn(<D::Dispatch as Routable>::Request) -> F + Send + Sync + 'static,
+    {
+        match self {
+            Self::Tls(tls) => tls.on(rx, handler).await,
+            Self::NoTls(notls) => notls.on(rx, handler).await,
         }
     }
 }

@@ -4,16 +4,24 @@ version.workspace = true
 edition.workspace = true
 
 [features]
-nightly = ["snafu/unstable-provider-api"]
+nightly = [
+    "snafu/unstable-provider-api",
+    "transit-core/nightly",
+    "transit-client/nightly",
+]
 
 [dependencies]
-rustls-pemfile = "2.2.0"
+bitcode.workspace = true
 snafu.workspace = true
 tracing.workspace = true
 tracing-subscriber = "0.3.23"
 transit-async-io.workspace = true
 transit-client.workspace = true
-transit-core.workspace = true
+transit-core = { workspace = true, features = ["uniffi"] }
 transit-tcp = { workspace = true, features = ["client"] }
 transit-tls = { workspace = true, features = ["client"] }
+transit-rt.workspace = true
 uniffi.workspace = true
+
+[dev-dependencies]
+async-io = "2.6.0"

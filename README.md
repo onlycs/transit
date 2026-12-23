@@ -15,6 +15,8 @@ The first binary communication protocol with almost no overhead[^1].
 
 [the docs](https://codeberg.org/tendulkar/transit/src/branch/main/docs/docs.md)
 
----
+## AI Usage
+
+I am using Claude to write the proc-macros and the documentation. Making your own DSL is kind of painful and I'd rather deal with architectural stuff.
 
 [^1]: Transit has only 20 bytes of overhead for requests and 12 bytes for responses. Everything else is _your data_. Pretty crazy.

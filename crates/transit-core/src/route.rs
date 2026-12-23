@@ -14,17 +14,20 @@ impl<T, E: From<InternalError>> FromInternal for Result<T, E> {
     }
 }
 
-pub trait Route {
+pub trait Routable {
     const NAME: &'static str;
 
     type Request: Encode + DecodeOwned + TypeHash + Send + Sync + 'static;
     type Response: Encode + DecodeOwned + TypeHash + FromInternal + Send + Sync + 'static;
 }
 
-pub trait RouteExt: Route {
+pub trait Route: Routable {}
+pub trait Dispatch: Routable {}
+
+pub trait RoutableExt: Routable {
     const ID: RouteId;
 }
 
-impl<R: Route> RouteExt for R {
+impl<R: Routable> RoutableExt for R {
     const ID: RouteId = transit_reflect::route_id::<Self::Request, Self::Response>(Self::NAME);
 }
