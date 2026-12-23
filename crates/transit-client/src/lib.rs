@@ -11,11 +11,15 @@ use futures::{AsyncReadExt, channel::mpsc, lock::Mutex};
 use snafu::{AsErrorSource, prelude::*};
 use tracing::{debug, info};
 use transit_core::{
-    DispatchRx, InternalSnafu, Routable, Route,
+    Dispatch, DispatchTx, InternalSnafu, Route,
     frame::{self, MAX_FRAME_LEN, MessageId, MetaRequest, PFRAME_OVERHEAD},
 };
 use transit_macros::core_error;
-use transit_rt::{Runtime, cancel::CancellationToken, send::ArchSend};
+use transit_rt::{
+    Runtime,
+    cancel::CancellationToken,
+    send::{ArchSend, ArchSync},
+};
 use transit_transport::ClientTransport;
 
 use crate::{
@@ -30,9 +34,6 @@ pub enum RouteError<E: AsErrorSource> {
 
     #[snafu(display("connection failed"))]
     Connect { source: E },
-
-    #[snafu(display("failed to generate message id"))]
-    MessageId { source: getrandom::Error },
 
     #[snafu(display("timed out"))]
     Timeout,
@@ -125,7 +126,7 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         q: R::Request,
     ) -> Result<R::Response, RouteError<Tr::ConnectError>> {
         let conn = self.connection().await.context(ConnectSnafu)?;
-        let id = MessageId::generate(MetaRequest::default()).context(MessageIdSnafu)?;
+        let id = MessageId::generate(MetaRequest::default());
         let timeout = self.client_opts.timeout;
 
         match transit_rt::timeout::<Rt, _>(timeout, conn.route::<R>(q, id)).await {
@@ -143,25 +144,25 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         }
     }
 
-    pub async fn on<D: DispatchRx, F, Fut>(&self, rx: D, f: F)
+    pub async fn dispatch<D: Dispatch, F, Fut>(&self, f: F) -> D::Tx
     where
-        F: Fn(<D::Dispatch as Routable>::Request) -> Fut + Send + Sync + 'static,
-        Fut: Future<Output = <D::Dispatch as Routable>::Response> + ArchSend + 'static,
+        F: Fn(D::Request) -> Fut + ArchSend + ArchSync + 'static,
+        Fut: Future<Output = D::Response> + ArchSend + 'static,
     {
-        self.dispatch
-            .add(
-                rx.id(),
-                Arc::new(
-                    move |req| match bitcode::decode(req).context(InternalSnafu) {
-                        Ok(dser) => {
-                            let fut = f(dser);
-                            Box::pin(async move { bitcode::encode(&fut.await) })
-                        }
-                        Err(internal) => Box::pin(async move { bitcode::encode(&internal) }),
-                    },
-                ),
-            )
+        let id = self
+            .dispatch
+            .add(Arc::new(move |req| {
+                match bitcode::decode(req).context(InternalSnafu) {
+                    Ok(dser) => {
+                        let fut = f(dser);
+                        Box::pin(async move { bitcode::encode(&fut.await) })
+                    }
+                    Err(internal) => Box::pin(async move { bitcode::encode(&internal) }),
+                }
+            }))
             .await;
+
+        D::Tx::new(id)
     }
 
     pub async fn connect(

@@ -7,8 +7,8 @@ edition.workspace = true
 async-lock = "3.4.2"
 bitcode.workspace = true
 futures.workspace = true
-getrandom = "0.4.3"
 hex.workspace = true
+rand = "0.10.5"
 snafu.workspace = true
 tracing.workspace = true
 transit-core.workspace = true
@@ -18,4 +18,4 @@ transit-transport.workspace = true
 
 [features]
 nightly = ["snafu/unstable-provider-api"]
-wasm = ["getrandom/wasm_js", "transit-core/wasm"]
+wasm = [ "transit-core/wasm"]

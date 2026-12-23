@@ -8,26 +8,28 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::Transit;
 
-/// Register a JS function as the handler for dispatch `D`. It gets the
-/// request and returns, or resolves to, `{ Ok: value }` or `{ Err: error }`.
-/// A throw, a rejection or a malformed reply becomes an internal error for
-/// the server.
-pub fn on<D>(transit: &Transit, handler: js_sys::Function)
+pub fn on<D>(transit: &Transit, handler: js_sys::Function) -> impl Future<Output = D::Tx> + 'static
 where
     D: Dispatch,
     D::Request: Serialize,
     D::Response: DeserializeOwned,
 {
-    transit.client().dispatch().on::<D, _, _>(move |request: D::Request| {
-        let handler = handler.clone();
+    let client = transit.client();
 
-        async move {
-            match call(&handler, &request).await {
-                Ok(reply) => reply,
-                Err(message) => D::Response::from_internal(InternalError { message }),
-            }
-        }
-    });
+    async move {
+        client
+            .dispatch::<D, _, _>(move |request: D::Request| {
+                let handler = handler.clone();
+
+                async move {
+                    match call(&handler, &request).await {
+                        Ok(reply) => reply,
+                        Err(message) => D::Response::from_internal(InternalError { message }),
+                    }
+                }
+            })
+            .await
+    }
 }
 
 async fn call<Q: Serialize, P: DeserializeOwned>(

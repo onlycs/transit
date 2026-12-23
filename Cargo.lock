@@ -1048,9 +1048,9 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "rand"
-version = "0.10.3"
+version = "0.10.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
+checksum = "c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7"
 dependencies = [
  "chacha20",
  "getrandom 0.4.3",
@@ -1640,8 +1640,8 @@ dependencies = [
  "async-lock",
  "bitcode",
  "futures",
- "getrandom 0.4.3",
  "hex",
+ "rand",
  "snafu",
  "tracing",
  "transit-core",
@@ -1658,8 +1658,8 @@ dependencies = [
  "bitcode",
  "bytes",
  "futures",
- "getrandom 0.4.3",
  "hex",
+ "rand",
  "serde",
  "snafu",
  "tracing",
@@ -1787,6 +1787,7 @@ version = "0.2.0"
 dependencies = [
  "async_io_stream",
  "futures",
+ "getrandom 0.4.3",
  "gloo-timers",
  "js-sys",
  "serde",

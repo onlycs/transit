@@ -130,8 +130,9 @@ pub fn route(def: &RoutableDef) -> TokenStream {
     }
 }
 
-/// `on_<name>(transit, handler)`. The handler takes the request and returns
-/// (or resolves to) `{ Ok: value }` or `{ Err: error }`.
+/// `on_<name>(transit, handler)`, resolving to the `NameTx` to send the
+/// server. The handler takes the request and returns (or resolves to)
+/// `{ Ok: value }` or `{ Err: error }`.
 pub fn dispatch(name: &syn::Ident) -> TokenStream {
     let cfg = paths::cfg_wasm();
     let wbg = paths::wasm_bindgen_attr();
@@ -141,16 +142,22 @@ pub fn dispatch(name: &syn::Ident) -> TokenStream {
 
     let on = format_ident!("on_{}", name.to_string().to_snake_case());
     let handler_ts = format!("(request: {request_ts}) => {reply_ts} | Promise<{reply_ts}>");
+    let promise_ts = format!("Promise<{name}Tx>");
 
     quote! {
         #cfg
-        #[#wbg]
+        #[#wbg(unchecked_return_type = #promise_ts)]
         pub fn #on(
             transit: &#wasm::Transit,
             #[wasm_bindgen(unchecked_param_type = #handler_ts)]
             handler: #wp::js_sys::Function,
-        ) {
-            #wasm::on::<#name>(transit, handler);
+        ) -> #wp::js_sys::Promise {
+            let tx = #wasm::on::<#name>(transit, handler);
+
+            #wp::wasm_bindgen_futures::future_to_promise(async move {
+                let tx = tx.await;
+                Ok(#wp::serde_wasm_bindgen::to_value(&tx)?)
+            })
         }
     }
 }

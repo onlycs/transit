@@ -4,7 +4,6 @@ pub mod rt;
 
 pub use dispatch::on;
 
-/// Re-exports used by code generated from `transit_macros`. Not public API.
 #[doc(hidden)]
 pub mod __private {
     pub use js_sys;

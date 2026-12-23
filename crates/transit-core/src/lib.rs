@@ -7,7 +7,7 @@ pub mod error;
 pub mod frame;
 pub mod route;
 
-pub use dispatch::DispatchRx;
+pub use dispatch::DispatchTx;
 pub use error::private::{InternalError, InternalErrorCtx::InternalSnafu};
 pub use route::{Dispatch, Routable, Route};
 pub use transit_macros::{constvar, dispatch, error, error_shard, oneof, record, route};

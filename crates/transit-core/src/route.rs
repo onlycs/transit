@@ -22,7 +22,9 @@ pub trait Routable {
 }
 
 pub trait Route: Routable {}
-pub trait Dispatch: Routable {}
+pub trait Dispatch: Routable {
+    type Tx: crate::DispatchTx<Dispatch = Self>;
+}
 
 pub trait RoutableExt: Routable {
     const ID: RouteId;

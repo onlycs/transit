@@ -220,15 +220,12 @@ pub struct MessageId {
 }
 
 impl MessageId {
-    pub fn generate(d: impl Into<Direction>) -> Result<MessageId, getrandom::Error> {
-        let mut bytes = [0u8; _];
-        getrandom::fill(&mut bytes[1..])?;
-
-        Ok(Self::new(
+    pub fn generate(d: impl Into<Direction>) -> MessageId {
+        Self::new(
             cfg!(feature = "unstable"),
             d.into(),
-            u56::extract_u64(u64::from_le_bytes(bytes), 0),
-        ))
+            u56::extract_u64(rand::random(), 0),
+        )
     }
 
     pub fn empty(d: impl Into<Direction>) -> MessageId {

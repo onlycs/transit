@@ -118,7 +118,7 @@ pub fn route(def: &RoutableDef) -> TokenStream {
 }
 
 /// `NameHandler`, a trait the foreign side implements, and
-/// `on_<name>(transit, handler)` to register one.
+/// `on_<name>(transit, handler)` to register one, which returns the `NameTx`.
 pub fn dispatch(def: &RoutableDef) -> TokenStream {
     let RoutableDef {
         name,
@@ -128,10 +128,9 @@ pub fn dispatch(def: &RoutableDef) -> TokenStream {
     } = def;
     let cfg = paths::cfg_uniffi();
     let ffi = paths::ffi();
-    let core = paths::core();
 
     let handler = format_ident!("{name}Handler");
-    let rx = format_ident!("{name}Rx");
+    let tx = format_ident!("{name}Tx");
     let on = format_ident!("on_{}", name.to_string().to_snake_case());
 
     let (param, closure_param, arg) = match request {
@@ -153,17 +152,13 @@ pub fn dispatch(def: &RoutableDef) -> TokenStream {
 
         #cfg
         #[::uniffi::export]
-        pub async fn #on(
-            client: &#ffi::Transit,
-            stream_id: #core::frame::StreamId,
-            handler: ::std::sync::Arc<dyn #handler>,
-        ) {
+        pub async fn #on(client: &#ffi::Transit, handler: ::std::sync::Arc<dyn #handler>) -> #tx {
             client
-                .on(#rx(stream_id), move |#closure_param| {
+                .dispatch::<#name, _, _>(move |#closure_param| {
                     let handler = ::std::sync::Arc::clone(&handler);
                     async move { handler.handle(#arg).await }
                 })
-                .await;
+                .await
         }
     }
 }

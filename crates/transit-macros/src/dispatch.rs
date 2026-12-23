@@ -8,7 +8,8 @@
 //!
 //! Client side only. Each one gets `on_<name>(transit, handler)` for uniffi
 //! (the handler implements `NameHandler`) and the browser. Rust clients call
-//! `client.dispatch().on::<Name, _, _>(..)`.
+//! `client.dispatch::<Name, _, _>(..)`, which returns the `NameTx` to send the
+//! server.
 
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
@@ -19,6 +20,7 @@ use syn::{
 };
 
 use crate::{
+    derives::{Derives, Uniffi},
     paths,
     routable::{RoutableDef, reuse_macro_ident},
     uniffi, wasm,
@@ -67,21 +69,33 @@ pub fn dispatch(input: TokenStream) -> syn::Result<TokenStream> {
 fn bindings(def: &RoutableDef) -> TokenStream {
     let core = paths::core();
     let name = &def.name;
-    let rx = format_ident!("{name}Rx");
+    let tx = format_ident!("{name}Tx");
+    let mut derives = Derives::new();
+    derives.uniffi = Some(Uniffi::Record);
+    let derives = derives.tokens();
     let uniffi = uniffi::dispatch(def);
     let wasm = wasm::dispatch(name);
 
     quote! {
-        impl #core::Dispatch for #name {}
+        impl #core::Dispatch for #name {
+            type Tx = #tx;
+        }
 
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-        pub struct #rx(pub #core::frame::StreamId);
+        #derives
+        #[derive(Copy, PartialEq, Eq, Hash)]
+        pub struct #tx {
+            pub id: #core::frame::StreamId,
+        }
 
-        impl #core::DispatchRx for #rx {
+        impl #core::DispatchTx for #tx {
             type Dispatch = #name;
 
+            fn new(id: #core::frame::StreamId) -> Self {
+                Self { id }
+            }
+
             fn id(&self) -> #core::frame::StreamId {
-                self.0
+                self.id
             }
         }
 
