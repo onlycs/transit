@@ -12,3 +12,4 @@ snafu.workspace = true
 tracing.workspace = true
 transit-core.workspace = true
 transit-rt.workspace = true
+transit-transport.workspace = true

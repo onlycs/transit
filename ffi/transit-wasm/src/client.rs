@@ -5,7 +5,7 @@ use std::{
 };
 
 use futures::{AsyncRead, AsyncWrite};
-use transit_client::transport::ClientTransport;
+use transit_transport::ClientTransport;
 use transit_rt::{Runtime, send::ArchSend};
 use ws_stream_wasm::{WsErr, WsMeta};
 

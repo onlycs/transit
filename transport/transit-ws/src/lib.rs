@@ -22,7 +22,7 @@ use async_tungstenite::{
 use futures::{AsyncRead, AsyncWrite, Stream, io::BufWriter, ready};
 use snafu::prelude::*;
 use transit_rt::{Runtime, send::ArchSend};
-use transit_server::transport::ServerTransport;
+use transit_transport::ServerTransport;
 
 pub struct BinaryOnly<T>(WebSocketReceiver<T>);
 

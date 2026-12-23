@@ -2,7 +2,7 @@ use std::{io, net::SocketAddr};
 
 use async_net::{TcpListener, TcpStream};
 use transit_rt::{Runtime, send::ArchSend};
-use transit_server::transport::ServerTransport;
+use transit_transport::ServerTransport;
 
 use crate::TransitTcp;
 

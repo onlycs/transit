@@ -11,7 +11,7 @@ use snafu::{AsErrorSource, prelude::*};
 use tracing::debug;
 use transit_macros::core_error;
 use transit_rt::{Runtime, send::ArchSend};
-use transit_server::transport::ServerTransport;
+use transit_transport::ServerTransport;
 
 use crate::TransitTls;
 

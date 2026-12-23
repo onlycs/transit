@@ -18,8 +18,8 @@ tracing-subscriber = "0.3.23"
 transit-async-io.workspace = true
 transit-client.workspace = true
 transit-core = { workspace = true, features = ["uniffi"] }
-transit-tcp = { workspace = true, features = ["client"] }
-transit-tls = { workspace = true, features = ["client"] }
+transit-tcp.workspace = true
+transit-tls.workspace = true
 transit-rt.workspace = true
 uniffi.workspace = true
 

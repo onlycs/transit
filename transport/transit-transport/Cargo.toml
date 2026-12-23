@@ -1,0 +1,9 @@
+[package]
+name = "transit-transport"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+futures.workspace = true
+snafu.workspace = true
+transit-rt.workspace = true

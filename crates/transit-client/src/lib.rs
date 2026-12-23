@@ -3,7 +3,6 @@
 pub mod connection;
 pub mod dispatch;
 mod threads;
-pub mod transport;
 
 use std::{marker, sync::Arc, time::Duration};
 
@@ -17,11 +16,11 @@ use transit_core::{
 };
 use transit_macros::core_error;
 use transit_rt::{Runtime, cancel::CancellationToken, send::ArchSend};
+use transit_transport::ClientTransport;
 
 use crate::{
     connection::{Connection, ConnectionError, Registry},
     dispatch::DispatchRegistry,
-    transport::ClientTransport,
 };
 
 #[core_error]

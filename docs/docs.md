@@ -283,9 +283,9 @@ Add the dependencies
 
 ```toml
 transit-client = { git = "https://codeberg.org/tendulkar/transit" }
-transit-tcp = { git = "https://codeberg.org/tendulkar/transit", features = ["client"] }
+transit-tcp = { git = "https://codeberg.org/tendulkar/transit" }
 transit-tokio = { git = "https://codeberg.org/tendulkar/transit" }
-transit-tls = { git = "https://codeberg.org/tendulkar/transit", features = ["client"] }
+transit-tls = { git = "https://codeberg.org/tendulkar/transit" }
 ```
 
 Then:

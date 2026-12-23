@@ -11,11 +11,11 @@ use transit_core::frame::{
     self, Buffer, MAX_FRAME_LEN, MessageId, MetaResponse, QFRAME_OVERHEAD, RouteId,
 };
 use transit_rt::{Runtime, cancel::CancellationToken};
+use transit_transport::ServerTransport;
 
-use crate::{router::Router, transport::ServerTransport};
+use crate::router::Router;
 
 pub mod router;
-pub mod transport;
 
 #[derive(Default)]
 struct InFlightCounter(Arc<()>);

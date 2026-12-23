@@ -11,13 +11,10 @@ rustls-pemfile = "2.2.0"
 rustls-platform-verifier = "0.7.1"
 snafu.workspace = true
 tracing.workspace = true
-transit-client = { workspace = true, optional = true }
 transit-core.workspace = true
 transit-macros.workspace = true
 transit-rt.workspace = true
-transit-server = { workspace = true, optional = true }
+transit-transport.workspace = true
 
 [features]
-client = ["dep:transit-client"]
-server = ["dep:transit-server"]
 nightly = ["snafu/unstable-provider-api"]

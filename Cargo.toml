@@ -13,6 +13,7 @@ transit-rt = { path = "runtime/transit-rt" }
 
 transit-tcp = { path = "transport/transit-tcp" }
 transit-tls = { path = "transport/transit-tls" }
+transit-transport = { path = "transport/transit-transport" }
 
 transit-client = { path = "crates/transit-client" }
 transit-core = { path = "crates/transit-core" }

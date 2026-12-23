@@ -11,7 +11,7 @@ tracing.workspace = true
 transit-core.workspace = true
 transit-macros.workspace = true
 transit-rt.workspace = true
-transit-server.workspace = true
+transit-transport.workspace = true
 
 [features]
 nightly = ["snafu/unstable-provider-api"]

@@ -1647,6 +1647,7 @@ dependencies = [
  "transit-core",
  "transit-macros",
  "transit-rt",
+ "transit-transport",
 ]
 
 [[package]]
@@ -1729,6 +1730,7 @@ dependencies = [
  "tracing",
  "transit-core",
  "transit-rt",
+ "transit-transport",
 ]
 
 [[package]]
@@ -1739,11 +1741,10 @@ dependencies = [
  "futures",
  "snafu",
  "tracing",
- "transit-client",
  "transit-core",
  "transit-macros",
  "transit-rt",
- "transit-server",
+ "transit-transport",
 ]
 
 [[package]]
@@ -1757,11 +1758,10 @@ dependencies = [
  "rustls-platform-verifier",
  "snafu",
  "tracing",
- "transit-client",
  "transit-core",
  "transit-macros",
  "transit-rt",
- "transit-server",
+ "transit-transport",
 ]
 
 [[package]]
@@ -1769,6 +1769,15 @@ name = "transit-tokio"
 version = "0.2.0"
 dependencies = [
  "tokio",
+ "transit-rt",
+]
+
+[[package]]
+name = "transit-transport"
+version = "0.2.0"
+dependencies = [
+ "futures",
+ "snafu",
  "transit-rt",
 ]
 
@@ -1786,6 +1795,7 @@ dependencies = [
  "transit-client",
  "transit-core",
  "transit-rt",
+ "transit-transport",
  "tsify",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1803,7 +1813,7 @@ dependencies = [
  "transit-core",
  "transit-macros",
  "transit-rt",
- "transit-server",
+ "transit-transport",
 ]
 
 [[package]]

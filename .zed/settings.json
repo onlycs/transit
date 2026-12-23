@@ -7,7 +7,7 @@
           "extraArgs": ["--exclude", "transit-wasm"],
         },
         "cargo": {
-          "features": ["stable", "server"],
+          "features": ["stable"],
           // "target": "wasm32-unknown-unknown",
         },
       },
