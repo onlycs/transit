@@ -9,6 +9,16 @@ pub mod __private {
     pub use js_sys;
     pub use serde_wasm_bindgen;
     pub use wasm_bindgen_futures;
+
+    /// `serde_wasm_bindgen::to_value`, but 64-bit integers become `BigInt`s
+    /// so no bits are lost. Matches `#[tsify(large_number_types_as_bigints)]`.
+    pub fn to_js<T: serde::Serialize + ?Sized>(
+        value: &T,
+    ) -> Result<wasm_bindgen::JsValue, serde_wasm_bindgen::Error> {
+        value.serialize(
+            &serde_wasm_bindgen::Serializer::new().serialize_large_number_types_as_bigints(true),
+        )
+    }
 }
 
 use std::{rc::Rc, time::Duration};

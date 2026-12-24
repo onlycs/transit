@@ -24,7 +24,7 @@ pub enum RootCa {
 #[uniffi::remote(Record)]
 pub struct ClientAuth {
     pub cert_chain: Vec<u8>,
-    pub key_der: Vec<u8>,
+    pub key: Vec<u8>,
 }
 
 #[derive(Record)]
@@ -161,7 +161,9 @@ pub async fn connect(opts: ConnectOptions) -> Result<Arc<Transit>, ConnectError>
                     server_name: with.server_name,
                     ca: with.ca,
                     client: with.client,
-                },
+                }
+                .build()
+                .map_err(ConnectError::new)?,
                 ClientOptions::default(),
             )
             .await

@@ -5,9 +5,8 @@ edition.workspace = true
 
 [dependencies]
 futures.workspace = true
-futures-rustls = "0.26.0"
-rustls = "0.23.46"
-rustls-pemfile = "2.2.0"
+futures-rustls = { version = "0.26.0", default-features = false, features = ["tls12", "logging"] }
+rustls = { version = "0.23.46", default-features = false, features = ["std", "tls12", "logging"] }
 rustls-platform-verifier = "0.7.1"
 snafu.workspace = true
 tracing.workspace = true
@@ -17,4 +16,10 @@ transit-rt.workspace = true
 transit-transport.workspace = true
 
 [features]
-nightly = ["snafu/unstable-provider-api"]
+default = ["aws-lc"]
+# Crypto provider for `TlsOptions::build`. ring is easier to cross-compile
+# (Android, iOS). With both on, aws-lc wins, unless a process-wide default is
+# already installed.
+aws-lc = ["rustls/aws_lc_rs", "rustls/prefer-post-quantum"]
+ring = ["rustls/ring"]
+nightly = ["snafu/unstable-provider-api", "transit-core/nightly"]
