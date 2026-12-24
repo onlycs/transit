@@ -1,6 +1,8 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, panic::AssertUnwindSafe, sync::Arc};
 
 use async_lock::RwLock;
+use futures::FutureExt;
+use tracing::error;
 use transit_core::{InternalError, frame::RequestId};
 use transit_peer::{Peer, RequestHandler};
 use transit_rt::send::{ArchBoxFuture, ArchSend, ArchSync};
@@ -45,12 +47,21 @@ impl DispatchRegistry {
 
     pub(crate) async fn run(&self, id: RequestId, bytes: &[u8]) -> Option<Vec<u8>> {
         let rl = self.inner.read().await;
-        let h = Arc::clone(&rl.get(&id)?.callback);
+        let thunk = rl.get(&id)?;
+        let (h, internal) = (Arc::clone(&thunk.callback), thunk.internal);
         drop(rl);
 
-        let res = h(bytes).await;
+        let res = match std::panic::catch_unwind(AssertUnwindSafe(|| h(bytes))) {
+            Ok(fut) => AssertUnwindSafe(fut).catch_unwind().await,
+            Err(panic) => Err(panic),
+        };
 
-        Some(res)
+        Some(res.unwrap_or_else(|_| {
+            error!("Dispatch handler panicked");
+            internal(InternalError {
+                message: "client panicked while handling a dispatch".to_string(),
+            })
+        }))
     }
 
     pub(crate) async fn remove(&self, id: RequestId) {

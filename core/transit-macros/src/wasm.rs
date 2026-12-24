@@ -142,6 +142,9 @@ pub fn dispatch(name: &syn::Ident) -> TokenStream {
     let Names { request_ts, reply_ts, .. } = Names::of(name);
 
     let on = format_ident!("on_{}", name.to_string().to_snake_case());
+    let off = format_ident!("off_{}", name.to_string().to_snake_case());
+    let tx = format_ident!("{name}Tx");
+    let tx_ts = tx.to_string();
     let handler_ts = format!("(request: {request_ts}) => {reply_ts} | Promise<{reply_ts}>");
     let promise_ts = format!("Promise<{name}Tx>");
 
@@ -158,6 +161,24 @@ pub fn dispatch(name: &syn::Ident) -> TokenStream {
             #wp::wasm_bindgen_futures::future_to_promise(async move {
                 let tx = tx.await;
                 Ok(#wp::to_js(&tx)?)
+            })
+        }
+
+        #[doc = " Removes the handler `on_<name>` registered. The server can't call"]
+        #[doc = " it any more."]
+        #cfg
+        #[#wbg(unchecked_return_type = "Promise<void>")]
+        pub fn #off(
+            transit: &#wasm::Transit,
+            #[wasm_bindgen(unchecked_param_type = #tx_ts)]
+            tx: ::wasm_bindgen::JsValue,
+        ) -> #wp::js_sys::Promise {
+            let client = transit.client();
+
+            #wp::wasm_bindgen_futures::future_to_promise(async move {
+                let tx: #tx = #wp::serde_wasm_bindgen::from_value(tx)?;
+                client.dispatch_cancel(tx).await;
+                Ok(::wasm_bindgen::JsValue::UNDEFINED)
             })
         }
     }

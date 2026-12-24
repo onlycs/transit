@@ -158,6 +158,10 @@ impl<Q: RequestHandler> Peer<Q> {
         self.in_flight.count() - 1
     }
 
+    pub async fn run_until_closed<F: Future>(&self, fut: F) -> Option<F::Output> {
+        self.notify.run_until_cancelled(fut).await
+    }
+
     pub async fn send(&self, wframe: Vec<u8>) -> Result<(), SendError> {
         self.tx.clone().send(wframe).await
     }
@@ -400,8 +404,13 @@ impl<Q: RequestHandler> Peer<Q> {
             .notify
             .run_until_cancelled(async move {
                 let _permit = self.permits.acquire().await;
+                let _in_flight = self.in_flight.acq();
 
-                self.responses.txs.lock().await.insert(id.tail(), tx);
+                let mut txs = self.responses.txs.write().await;
+                txs.retain(|_, tx| !tx.is_canceled());
+                txs.insert(id.tail(), tx);
+                drop(txs);
+
                 self.send(wframe).await.context(SendSnafu)?;
                 rx.await.context(TxSnafu)
             })
@@ -411,11 +420,6 @@ impl<Q: RequestHandler> Peer<Q> {
             .context(ProtocolSnafu)?;
 
         let res = bitcode::decode(&dframe).context(DecodeSnafu)?;
-
         Ok(res)
-    }
-
-    pub async fn drop_tx(&self, id: MessageId) {
-        self.responses.txs.lock().await.remove(&id.tail());
     }
 }

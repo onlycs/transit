@@ -17,3 +17,9 @@ transit-transport.workspace = true
 
 [features]
 nightly = ["transit-core/nightly", "transit-peer/nightly"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+transit-client.workspace = true
+transit-tcp.workspace = true
+transit-tokio = { path = "../../runtime/transit-tokio" }

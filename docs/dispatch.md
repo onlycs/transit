@@ -84,7 +84,7 @@ async fn sub(cx: TransitCx<MyState>, req: Subscribe) -> Result<(), SubError> {
 ## Things to know
 
 - **A `NotifyTx` is tied to the connection it came over.** `cx.dispatch` sends over the connection that request came in on. When the client reconnects, the server needs a new request with the `NotifyTx` in it. The `NotifyTx` itself stays valid on the client, so send the same one again.
-- **Idle connections still close.** The server's `idle_timeout` counts requests from the client, not dispatches. A client that only listens gets a goaway after `idle_timeout` (60s by default), and its subscriptions go with the connection. Raise `idle_timeout`, or have the client send something every so often.
+- **Dispatches count as activity, quiet stretches don't.** The server's `idle_timeout` isn't counted while a dispatch is waiting for its answer, and starts over once the answer arrives. A subscription that sends nothing for `idle_timeout` (60s by default) gets a goaway like any idle connection. The client's `on_close` is where it subscribes again, and that request reconnects.
 - **There's no timeout on `cx.dispatch`.** It waits until the client answers or the connection closes. Wrap it in your runtime's timeout if that matters.
 - **Handlers are never unregistered.** Each `dispatch`/`on_<name>` call adds one that lives as long as the client. Register once and reuse the `NotifyTx`, rather than registering one per subscription.
 - **Don't panic in a Rust client handler.** The server won't get an answer, and its `cx.dispatch` waits until the connection closes.

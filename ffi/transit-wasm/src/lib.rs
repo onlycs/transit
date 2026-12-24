@@ -10,8 +10,6 @@ pub mod __private {
     pub use serde_wasm_bindgen;
     pub use wasm_bindgen_futures;
 
-    /// `serde_wasm_bindgen::to_value`, but 64-bit integers become `BigInt`s
-    /// so no bits are lost. Matches `#[tsify(large_number_types_as_bigints)]`.
     pub fn to_js<T: serde::Serialize + ?Sized>(
         value: &T,
     ) -> Result<wasm_bindgen::JsValue, serde_wasm_bindgen::Error> {
@@ -40,6 +38,19 @@ impl Transit {
             .await
             .map_err(|e| JsError::new(&snafu::Report::from_error(&e).to_string()))?;
         Ok(Transit(Rc::new(client)))
+    }
+
+    pub async fn on_close(
+        &self,
+        #[wasm_bindgen(unchecked_param_type = "() => unknown")] handler: js_sys::Function,
+    ) {
+        self.0
+            .on_close(move || {
+                if let Err(err) = handler.call0(&JsValue::NULL) {
+                    tracing::warn!("on_close handler threw: {err:?}");
+                }
+            })
+            .await;
     }
 }
 

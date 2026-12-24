@@ -1505,6 +1505,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b52fd3255258d26fac7264ab5a76b53c13367136dc011d3d6ad4f8ed070396a3"
 dependencies = [
  "pin-project-lite",
+ "tokio-macros",
+]
+
+[[package]]
+name = "tokio-macros"
+version = "2.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78773a2a397f451582ce068015985c33193cf6dea8b74d2a639fe457b2f07b0e"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.6",
 ]
 
 [[package]]
@@ -1605,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "transit-async-io"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-executor",
  "async-io",
@@ -1614,7 +1626,7 @@ dependencies = [
 
 [[package]]
 name = "transit-client"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -1632,7 +1644,7 @@ dependencies = [
 
 [[package]]
 name = "transit-core"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "bilge",
  "bitcode",
@@ -1654,7 +1666,7 @@ dependencies = [
 
 [[package]]
 name = "transit-ffi"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-io",
  "bitcode",
@@ -1672,7 +1684,7 @@ dependencies = [
 
 [[package]]
 name = "transit-macros"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "heck",
  "itertools",
@@ -1683,7 +1695,7 @@ dependencies = [
 
 [[package]]
 name = "transit-peer"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -1698,7 +1710,7 @@ dependencies = [
 
 [[package]]
 name = "transit-reflect"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "type-signature",
  "xxhash-rust",
@@ -1706,7 +1718,7 @@ dependencies = [
 
 [[package]]
 name = "transit-rt"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "event-listener",
  "futures",
@@ -1715,23 +1727,27 @@ dependencies = [
 
 [[package]]
 name = "transit-server"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-lock",
  "bitcode",
  "futures",
  "hex",
  "snafu",
+ "tokio",
  "tracing",
+ "transit-client",
  "transit-core",
  "transit-peer",
  "transit-rt",
+ "transit-tcp",
+ "transit-tokio",
  "transit-transport",
 ]
 
 [[package]]
 name = "transit-tcp"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-net",
  "futures",
@@ -1745,7 +1761,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tls"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "futures",
  "futures-rustls",
@@ -1761,7 +1777,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tokio"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "tokio",
  "transit-rt",
@@ -1769,7 +1785,7 @@ dependencies = [
 
 [[package]]
 name = "transit-transport"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "futures",
  "snafu",
@@ -1778,7 +1794,7 @@ dependencies = [
 
 [[package]]
 name = "transit-wasm"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async_io_stream",
  "futures",
@@ -1788,6 +1804,7 @@ dependencies = [
  "serde",
  "serde-wasm-bindgen",
  "snafu",
+ "tracing",
  "transit-client",
  "transit-core",
  "transit-rt",
@@ -1800,7 +1817,7 @@ dependencies = [
 
 [[package]]
 name = "transit-ws"
-version = "0.2.0"
+version = "0.3.1"
 dependencies = [
  "async-tungstenite",
  "futures",

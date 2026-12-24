@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use async_lock::Mutex;
+use async_lock::RwLock;
 use futures::channel::oneshot;
 use tracing::{debug, trace, warn};
 use transit_core::frame::{Direction, MessageId, MessageIdTail};
@@ -21,14 +21,14 @@ pub enum MessageError {
 
 type Response = Result<Vec<u8>, MessageError>;
 pub struct Registry {
-    pub(crate) txs: Mutex<HashMap<MessageIdTail, oneshot::Sender<Response>>>,
+    pub(crate) txs: RwLock<HashMap<MessageIdTail, oneshot::Sender<Response>>>,
     notify: CancellationToken,
 }
 
 impl Registry {
     pub fn new(notify: CancellationToken) -> Arc<Self> {
         Arc::new(Self {
-            txs: Mutex::default(),
+            txs: RwLock::default(),
             notify,
         })
     }
@@ -45,7 +45,7 @@ impl Registry {
                 return;
             };
 
-            let mut txs = self.txs.lock().await;
+            let mut txs = self.txs.write().await;
             let tx = txs.remove(&msgid.tail());
             let empty = txs.is_empty();
             drop(txs);

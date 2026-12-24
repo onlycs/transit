@@ -132,6 +132,7 @@ pub fn dispatch(def: &RoutableDef) -> TokenStream {
     let handler = format_ident!("{name}Handler");
     let tx = format_ident!("{name}Tx");
     let on = format_ident!("on_{}", name.to_string().to_snake_case());
+    let off = format_ident!("off_{}", name.to_string().to_snake_case());
 
     let (param, closure_param, arg) = match request {
         Some(ty) => (
@@ -159,6 +160,14 @@ pub fn dispatch(def: &RoutableDef) -> TokenStream {
                     async move { handler.handle(#arg).await }
                 })
                 .await
+        }
+
+        #[doc = " Removes the handler `on_<name>` registered. The server can't call"]
+        #[doc = " it any more."]
+        #cfg
+        #[::uniffi::export]
+        pub async fn #off(client: &#ffi::Transit, tx: #tx) {
+            client.dispatch_cancel(tx).await
         }
     }
 }

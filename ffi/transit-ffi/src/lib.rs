@@ -90,6 +90,31 @@ impl Transit {
             Self::NoTls(notls) => notls.dispatch::<D, _, _>(handler).await,
         }
     }
+
+    pub async fn dispatch_cancel(&self, tx: impl transit_core::__private::DispatchTx) {
+        match self {
+            Self::Tls(tls) => tls.dispatch_cancel(tx).await,
+            Self::NoTls(notls) => notls.dispatch_cancel(tx).await,
+        }
+    }
+}
+
+/// Run every time the connection closes. See [`Transit::on_close`].
+#[uniffi::export(with_foreign)]
+pub trait CloseHandler: Send + Sync {
+    fn closed(&self);
+}
+
+#[uniffi::export]
+impl Transit {
+    pub async fn on_close(&self, handler: Arc<dyn CloseHandler>) {
+        let f = move || handler.closed();
+
+        match self {
+            Self::Tls(tls) => tls.on_close(f).await,
+            Self::NoTls(notls) => notls.on_close(f).await,
+        }
+    }
 }
 
 #[derive(uniffi::Enum)]

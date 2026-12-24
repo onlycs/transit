@@ -5,7 +5,7 @@ pub mod dispatch;
 
 use std::{marker, sync::Arc, time::Duration};
 
-use async_lock::Mutex;
+use async_lock::{Mutex, RwLock};
 use snafu::{AsErrorSource, prelude::*};
 use tracing::{debug, info};
 use transit_core::{
@@ -56,11 +56,18 @@ impl Default for ClientOptions {
     }
 }
 
+trait CloseFn: Fn() + ArchSend + ArchSync {}
+impl<T: Fn() + ArchSend + ArchSync> CloseFn for T {}
+
+type CloseHandler = Arc<dyn CloseFn>;
+type CloseHandlers = Arc<RwLock<Vec<CloseHandler>>>;
+
 pub struct TransitClient<Rt: Runtime, Tr: ClientTransport> {
     connection: Mutex<Arc<Connection>>,
     connect_opts: Tr::ConnectOptions,
     client_opts: ClientOptions,
     dispatch: Arc<DispatchRegistry>,
+    on_close: CloseHandlers,
     _rt: marker::PhantomData<Rt>,
 }
 
@@ -74,6 +81,7 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
                 &self.connect_opts,
                 &self.client_opts,
                 Arc::clone(&self.dispatch),
+                Arc::clone(&self.on_close),
             )
             .await?;
         }
@@ -85,6 +93,7 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         connect: &Tr::ConnectOptions,
         client: &ClientOptions,
         reg: Arc<DispatchRegistry>,
+        on_close: CloseHandlers,
     ) -> Result<Arc<Connection>, Tr::ConnectError> {
         let io = Tr::connect::<Rt>(connect.clone()).await?;
 
@@ -99,7 +108,14 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
             },
         );
 
-        Rt::spawn(done);
+        Rt::spawn(async move {
+            done.await;
+
+            let handlers = on_close.read().await.clone();
+            for handler in handlers {
+                handler();
+            }
+        });
 
         debug!("Connection established");
         Ok(conn)
@@ -117,12 +133,10 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
             Some(Ok(data)) => Ok(data),
             Some(Err(err)) => {
                 debug!(msgid = hex::encode(id.to_bytes()), %err, "Request failed");
-                conn.drop_tx(id).await;
                 Err(RouteError::from(err))
             }
             None => {
                 debug!(msgid = hex::encode(id.to_bytes()), "Request timed out");
-                conn.drop_tx(id).await;
                 Err(TimeoutSnafu.build())
             }
         }
@@ -158,6 +172,10 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         self.dispatch.remove(tx.id()).await
     }
 
+    pub async fn on_close(&self, f: impl Fn() + ArchSend + ArchSync + 'static) {
+        self.on_close.write().await.push(Arc::new(f));
+    }
+
     pub async fn connect(
         connect: Tr::ConnectOptions,
         client: ClientOptions,
@@ -167,7 +185,6 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
             "Max response len is too short, must be at least {PFRAME_OVERHEAD}"
         );
 
-        // Always true where usize is 32 bits (wasm).
         #[allow(clippy::absurd_extreme_comparisons)]
         let fits = client.max_response_len <= MAX_FRAME_LEN;
         assert!(
@@ -176,12 +193,16 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         );
 
         let dsp = Arc::default();
+        let on_close = CloseHandlers::default();
 
         Ok(Self {
-            connection: Mutex::new(Self::_connect(&connect, &client, Arc::clone(&dsp)).await?),
+            connection: Mutex::new(
+                Self::_connect(&connect, &client, Arc::clone(&dsp), Arc::clone(&on_close)).await?,
+            ),
             connect_opts: connect,
             client_opts: client,
             dispatch: dsp,
+            on_close,
             _rt: marker::PhantomData,
         })
     }

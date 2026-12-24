@@ -9,6 +9,7 @@ use std::{
     time::Duration,
 };
 
+pub use async_tungstenite::tungstenite::protocol::WebSocketConfig;
 use async_tungstenite::{
     ByteReader, ByteWriter, WebSocketReceiver, WebSocketSender, WebSocketStream,
     accept_hdr_async_with_config,
@@ -16,7 +17,6 @@ use async_tungstenite::{
         self, Message,
         handshake::server::{ErrorResponse, Request},
         http::StatusCode,
-        protocol::WebSocketConfig,
     },
 };
 use futures::{AsyncRead, AsyncWrite, Stream, io::BufWriter, ready};
