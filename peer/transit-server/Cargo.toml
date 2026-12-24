@@ -14,3 +14,6 @@ transit-core.workspace = true
 transit-peer.workspace = true
 transit-rt.workspace = true
 transit-transport.workspace = true
+
+[features]
+nightly = ["transit-core/nightly", "transit-peer/nightly"]

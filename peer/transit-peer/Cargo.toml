@@ -15,4 +15,4 @@ transit-macros.workspace = true
 transit-rt.workspace = true
 
 [features]
-nightly = ["snafu/unstable-provider-api"]
+nightly = ["snafu/unstable-provider-api", "transit-core/nightly"]

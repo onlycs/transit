@@ -17,9 +17,6 @@ transit-transport.workspace = true
 
 [features]
 default = ["aws-lc"]
-# Crypto provider for `TlsOptions::build`. ring is easier to cross-compile
-# (Android, iOS). With both on, aws-lc wins, unless a process-wide default is
-# already installed.
 aws-lc = ["rustls/aws_lc_rs", "rustls/prefer-post-quantum"]
 ring = ["rustls/ring"]
 nightly = ["snafu/unstable-provider-api", "transit-core/nightly"]

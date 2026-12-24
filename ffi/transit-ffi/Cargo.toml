@@ -11,6 +11,7 @@ nightly = [
     "snafu/unstable-provider-api",
     "transit-core/nightly",
     "transit-client/nightly",
+    "transit-tls/nightly",
 ]
 
 [dependencies]
@@ -22,7 +23,6 @@ transit-async-io.workspace = true
 transit-client.workspace = true
 transit-core = { workspace = true, features = ["uniffi"] }
 transit-tcp.workspace = true
-# The crypto provider comes from this crate's `aws-lc` (default) or `ring` feature.
 transit-tls.workspace = true
 transit-rt.workspace = true
 uniffi.workspace = true

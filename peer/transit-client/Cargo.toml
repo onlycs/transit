@@ -18,5 +18,9 @@ transit-rt.workspace = true
 transit-transport.workspace = true
 
 [features]
-nightly = ["snafu/unstable-provider-api"]
-wasm = [ "transit-core/wasm"]
+nightly = [
+    "snafu/unstable-provider-api",
+    "transit-core/nightly",
+    "transit-peer/nightly",
+]
+wasm = ["transit-core/wasm"]
