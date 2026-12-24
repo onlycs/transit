@@ -1,24 +1,26 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "ffi/*", "runtime/*", "transport/*"]
+members = ["core/*", "ffi/*", "runtime/*", "transport/*", "peer/*"]
 exclude = ["examples/idp-proto"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 
 [workspace.dependencies]
+transit-core = { path = "core/transit-core" }
+transit-macros = { path = "core/transit-macros" }
+transit-reflect = { path = "core/transit-reflect" }
+
+transit-peer = { path = "peer/transit-peer" }
+transit-client = { path = "peer/transit-client" }
+
 transit-async-io = { path = "runtime/transit-async-io" }
 transit-rt = { path = "runtime/transit-rt" }
 
 transit-tcp = { path = "transport/transit-tcp" }
-transit-tls = { path = "transport/transit-tls" }
+transit-tls = { path = "transport/transit-tls", default-features = false }
 transit-transport = { path = "transport/transit-transport" }
-
-transit-client = { path = "crates/transit-client" }
-transit-core = { path = "crates/transit-core" }
-transit-macros = { path = "crates/transit-macros" }
-transit-reflect = { path = "crates/transit-reflect" }
 
 bitcode = "0.6.9"
 futures = "0.3.34"

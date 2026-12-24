@@ -1,19 +1,21 @@
-use std::{
-    fmt,
-    io::{self, Cursor},
-    sync::Arc,
-    time::Duration,
-};
+use std::{fmt, io, sync::Arc, time::Duration};
 
 use futures_rustls::{TlsAcceptor, server::TlsStream};
-use rustls::server::{VerifierBuilderError, WebPkiClientVerifier};
+use rustls::{
+    RootCertStore, ServerConfig,
+    pki_types::{
+        CertificateDer, PrivateKeyDer,
+        pem::{self, PemObject},
+    },
+    server::{VerifierBuilderError, WebPkiClientVerifier},
+};
 use snafu::{AsErrorSource, prelude::*};
 use tracing::debug;
 use transit_macros::core_error;
 use transit_rt::{Runtime, send::ArchSend};
 use transit_transport::ServerTransport;
 
-use crate::TransitTls;
+use crate::{TransitTls, provider};
 
 #[core_error]
 pub enum TlsError<E: AsErrorSource + fmt::Display> {
@@ -22,21 +24,21 @@ pub enum TlsError<E: AsErrorSource + fmt::Display> {
 
     #[snafu(display("tls handshake failure"))]
     Tls { source: io::Error },
+}
 
-    #[snafu(display("failed to parse certificate chain"))]
-    CertChain { source: io::Error },
+#[core_error]
+pub enum ConfigError {
+    #[snafu(display("failed to parse certificate chain (expected PEM)"))]
+    CertChain { source: pem::Error },
 
-    #[snafu(display("empty certificate chain"))]
+    #[snafu(display("empty certificate chain (expected PEM)"))]
     CertChainEmpty,
 
-    #[snafu(display("failed to parse private key"))]
-    PrivateKey { source: io::Error },
+    #[snafu(display("failed to parse private key (expected PEM)"))]
+    PrivateKey { source: pem::Error },
 
-    #[snafu(display("missing private key"))]
-    MissingPrivateKey,
-
-    #[snafu(display("failed to parse client CA"))]
-    ClientCa { source: io::Error },
+    #[snafu(display("failed to parse client CA (expected PEM)"))]
+    ClientCa { source: pem::Error },
 
     #[snafu(display("failed to add client CA"))]
     ClientCaAdd { source: rustls::Error },
@@ -48,12 +50,71 @@ pub enum TlsError<E: AsErrorSource + fmt::Display> {
     ServerConfig { source: rustls::Error },
 }
 
+/// What `TransitTls<I>` listens with: the inner transport's options and any
+/// rustls config.
+#[derive(Clone)]
+pub struct TlsConfig<O> {
+    pub inner: O,
+    pub config: Arc<ServerConfig>,
+}
+
+/// Commonly used options for when you're doing nothing fancy. Use
+/// [`TlsOptions::build()`] to pass into transit. Everything is pem.
 #[derive(Clone)]
 pub struct TlsOptions<O> {
     pub inner: O,
     pub cert_chain: Vec<u8>,
     pub private_key: Vec<u8>,
+    /// Require client certificates signed by one of these CAs (mTLS).
     pub client_ca: Option<Vec<u8>>,
+}
+
+impl<O> TlsOptions<O> {
+    pub fn build(self) -> Result<TlsConfig<O>, ConfigError> {
+        let certs = CertificateDer::pem_slice_iter(&self.cert_chain)
+            .collect::<Result<Vec<_>, _>>()
+            .context(CertChainSnafu)?;
+
+        snafu::ensure!(!certs.is_empty(), CertChainEmptySnafu);
+
+        let key = PrivateKeyDer::from_pem_slice(&self.private_key).context(PrivateKeySnafu)?;
+
+        let builder = ServerConfig::builder_with_provider(provider())
+            .with_safe_default_protocol_versions()
+            .context(ServerConfigSnafu)?;
+
+        let builder = match &self.client_ca {
+            Some(ca) => {
+                debug!("Client CA provided, requiring client certificates");
+                let mut roots = RootCertStore::empty();
+                for cert in CertificateDer::pem_slice_iter(ca) {
+                    roots
+                        .add(cert.context(ClientCaSnafu)?)
+                        .context(ClientCaAddSnafu)?;
+                }
+
+                let verifier =
+                    WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider())
+                        .build()
+                        .context(ClientVerifierSnafu)?;
+
+                builder.with_client_cert_verifier(verifier)
+            }
+            None => {
+                debug!("No client CA, skipping client auth");
+                builder.with_no_client_auth()
+            }
+        };
+
+        let config = builder
+            .with_single_cert(certs, key)
+            .context(ServerConfigSnafu)?;
+
+        Ok(TlsConfig {
+            inner: self.inner,
+            config: Arc::new(config),
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -63,55 +124,11 @@ pub struct WithAcceptor<I> {
 }
 
 async fn _listen<Rt: Runtime, I: ServerTransport>(
-    TlsOptions {
-        inner,
-        cert_chain,
-        private_key,
-        client_ca,
-    }: TlsOptions<I::ListenOptions>,
+    TlsConfig { inner, config }: TlsConfig<I::ListenOptions>,
 ) -> Result<WithAcceptor<I::Listener>, TlsError<I::Error>> {
-    let certs = rustls_pemfile::certs(&mut Cursor::new(&cert_chain))
-        .collect::<Result<Vec<_>, _>>()
-        .context(CertChainSnafu)?;
-
-    snafu::ensure!(!certs.is_empty(), CertChainEmptySnafu);
-
-    let key = rustls_pemfile::private_key(&mut Cursor::new(&private_key))
-        .context(PrivateKeySnafu)?
-        .ok_or_else(|| MissingPrivateKeySnafu.build())?;
-
-    let builder = rustls::ServerConfig::builder();
-    let builder = match &client_ca {
-        Some(ca) => {
-            debug!("Client CA provided, requiring client certificates");
-            let mut roots = rustls::RootCertStore::empty();
-            for cert in rustls_pemfile::certs(&mut Cursor::new(ca)) {
-                roots
-                    .add(cert.context(ClientCaSnafu)?)
-                    .context(ClientCaAddSnafu)?;
-            }
-
-            let verifier = WebPkiClientVerifier::builder(Arc::new(roots))
-                .build()
-                .context(ClientVerifierSnafu)?;
-
-            builder.with_client_cert_verifier(verifier)
-        }
-        None => {
-            debug!("No client CA, skipping client auth");
-            builder.with_no_client_auth()
-        }
-    };
-
-    let config = builder
-        .with_single_cert(certs, key)
-        .context(ServerConfigSnafu)?;
-
-    let acceptor = TlsAcceptor::from(Arc::new(config));
-
     Ok(WithAcceptor {
         inner: I::listen::<Rt>(inner).await.context(InnerSnafu)?,
-        acceptor,
+        acceptor: TlsAcceptor::from(config),
     })
 }
 
@@ -154,7 +171,7 @@ where
 {
     type Error = TlsError<I::Error>;
     type IO = TlsStream<I::IO>;
-    type ListenOptions = TlsOptions<I::ListenOptions>;
+    type ListenOptions = TlsConfig<I::ListenOptions>;
     type Listener = WithAcceptor<I::Listener>;
     type Pending = WithAcceptor<I::Pending>;
 

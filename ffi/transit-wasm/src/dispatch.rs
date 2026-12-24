@@ -38,7 +38,7 @@ async fn call<Q: Serialize, P: DeserializeOwned>(
 ) -> Result<P, String> {
     let describe = |e: JsValue| format!("dispatch handler failed: {e:?}");
 
-    let request = serde_wasm_bindgen::to_value(request).map_err(|e| e.to_string())?;
+    let request = crate::__private::to_js(request).map_err(|e| e.to_string())?;
     let mut reply = handler.call1(&JsValue::NULL, &request).map_err(describe)?;
 
     if let Some(promise) = reply.dyn_ref::<js_sys::Promise>() {

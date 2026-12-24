@@ -1,0 +1,22 @@
+[package]
+name = "transit-client"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+async-lock = "3.4.2"
+bitcode.workspace = true
+futures.workspace = true
+hex.workspace = true
+rand = "0.10.5"
+snafu.workspace = true
+tracing.workspace = true
+transit-core.workspace = true
+transit-macros.workspace = true
+transit-peer.workspace = true
+transit-rt.workspace = true
+transit-transport.workspace = true
+
+[features]
+nightly = ["snafu/unstable-provider-api"]
+wasm = [ "transit-core/wasm"]

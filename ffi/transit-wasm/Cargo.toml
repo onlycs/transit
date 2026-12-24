@@ -15,7 +15,7 @@ gloo-timers = { version = "0.3", features = ["futures"] }
 ws_stream_wasm = "0.7"
 serde = { version = "1", features = ["derive"] }
 snafu.workspace = true
-tsify = "0.5.8"
+tsify = { version = "0.5.8", default-features = false, features = ["js"] }
 async_io_stream = "0.3.3"
 futures.workspace = true
 # rand needs a browser entropy source
