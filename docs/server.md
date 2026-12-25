@@ -32,7 +32,7 @@ async fn get_user(cx: TransitCx<MyState>, id: u64) -> Result<User, GetUserError>
 - `cx.state()` is your state, as an `&Arc<S>`.
 - Routes with no request (`Ping()`) take `()`.
 - Handlers have to be `Send`, since they get spawned onto your runtime.
-- `cx` is also how you call the client back. See [dispatch](dispatch.md).
+- `cx.client()` is how you call the client back. See [dispatch](dispatch.md).
 
 ## Routers
 

@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use transit_rt::{Runtime, send::ArchSend};
 
+/// The browser's event loop. Tasks run with `spawn_local`.
 pub struct RtWasm;
 
 impl Runtime for RtWasm {

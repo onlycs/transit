@@ -17,15 +17,19 @@ use transit_transport::ClientTransport;
 
 use crate::{TransitTls, provider};
 
+/// Why connecting failed.
 #[core_error]
 pub enum TlsError<E: AsErrorSource> {
+    /// The TLS handshake failed.
     #[snafu(display("could not connect to rustls stream"))]
     RustlsConnect { source: io::Error },
 
+    /// The transport underneath failed to connect.
     #[snafu(display("connection failed"))]
     InnerConnect { source: E },
 }
 
+/// Why [`TlsOptions::build`] failed.
 #[core_error]
 pub enum ConfigError {
     #[snafu(display("invalid certificate (expected PEM)"))]
@@ -59,48 +63,59 @@ pub enum ConfigError {
     },
 }
 
+/// Which certificate authorities to trust.
 #[derive(Clone)]
 pub enum RootCa {
     /// Whatever this platform trusts.
     Internal,
     /// Only the CAs in this PEM.
-    Bytes(Vec<u8>),
+    Pem(Vec<u8>),
 }
 
 /// A client certificate chain and its private key, as PEM, for mTLS.
 #[derive(Clone)]
 pub struct ClientAuth {
+    /// The certificate chain, as PEM.
     pub cert_chain: Vec<u8>,
+    /// The private key, as PEM.
     pub key: Vec<u8>,
 }
 
-/// What `TransitTls<I>` connects with: the inner transport's options, the name
-/// to check the server's certificate against, and any rustls config.
+/// What [`TransitTls`] connects with. Build one from [`TlsOptions`], or fill it
+/// in yourself for a custom rustls config.
 #[derive(Clone)]
 pub struct TlsConfig<O> {
+    /// The transport underneath's connect options.
     pub inner: O,
+    /// The name the server's certificate has to match.
     pub server_name: ServerName<'static>,
+    /// The rustls config.
     pub config: Arc<ClientConfig>,
 }
 
-/// Commonly used options for when you're doing nothing fancy. use
-/// [`TlsOptions::build()`] to pass into transit
+/// The usual client options. [`build`](Self::build) turns them into a
+/// [`TlsConfig`].
 #[derive(Clone)]
 pub struct TlsOptions<O> {
+    /// The transport underneath's connect options.
     pub inner: O,
+    /// The name the server's certificate has to match.
     pub server_name: String,
+    /// Which certificate authorities to trust.
     pub ca: RootCa,
+    /// A client certificate, for servers that require one.
     pub client: Option<ClientAuth>,
 }
 
 impl<O> TlsOptions<O> {
+    /// Parses the certificates and builds the rustls config.
     pub fn build(self) -> Result<TlsConfig<O>, ConfigError> {
         let builder = ClientConfig::builder_with_provider(provider())
             .with_safe_default_protocol_versions()
             .context(ClientConfigSnafu)?;
 
         let builder = match self.ca {
-            RootCa::Bytes(crt) => {
+            RootCa::Pem(crt) => {
                 let mut roots = RootCertStore::empty();
 
                 for cert in CertificateDer::pem_slice_iter(&crt) {

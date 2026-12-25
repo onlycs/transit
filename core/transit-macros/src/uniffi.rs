@@ -135,11 +135,7 @@ pub fn dispatch(def: &RoutableDef) -> TokenStream {
     let off = format_ident!("off_{}", name.to_string().to_snake_case());
 
     let (param, closure_param, arg) = match request {
-        Some(ty) => (
-            quote!(request: #ty),
-            quote!(request: #ty),
-            quote!(request),
-        ),
+        Some(ty) => (quote!(request: #ty), quote!(request: #ty), quote!(request)),
         None => (quote!(), quote!(_: ()), quote!()),
     };
 

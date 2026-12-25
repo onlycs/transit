@@ -84,6 +84,15 @@ await route_subscribe(transit, { topic: "news", notify: tx });
 - The handler returns (or resolves to) `{ Ok: value }` or `{ Err: error }`.
 - If it throws, rejects, or returns something of the wrong shape, the server gets an `InternalError`.
 - `on_notify` resolves to the `NotifyTx`, which is `{ id: bigint }`. Send it to the server inside a request.
+- `off_notify(transit, tx)` removes the handler.
+
+When the connection closes, the server forgets every `NotifyTx` it was given. `transit.on_close(callback)` runs a callback every time that happens, so that's where to send them again. Sending one reconnects.
+
+```ts
+await transit.on_close(() => {
+  route_subscribe(transit, { topic: "news", notify: tx });
+});
+```
 
 More in [dispatch](dispatch.md).
 

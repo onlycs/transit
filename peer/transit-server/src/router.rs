@@ -6,7 +6,7 @@ use tracing::{debug, error, info, trace};
 use transit_core::{
     InternalError, InternalSnafu, Route,
     frame::RequestId,
-    route::{FromInternal, RoutableExt},
+    route::{FromInternal, RouteExt},
 };
 use transit_peer::{Peer, RequestHandler};
 use transit_rt::send::{ArchBoxFuture, ArchSend};
@@ -24,6 +24,7 @@ struct RouteThunk<S: Send + Sync + 'static> {
     internal: fn(InternalError) -> Vec<u8>,
 }
 
+/// The routes a server answers, along with a shared state.
 #[derive(Default)]
 pub struct Router<S: Send + Sync + 'static> {
     pub(crate) state: Arc<S>,
@@ -31,6 +32,7 @@ pub struct Router<S: Send + Sync + 'static> {
 }
 
 impl<S: Send + Sync + 'static> Router<S> {
+    /// A router whose handlers share this state.
     pub fn new(state: Arc<S>) -> Router<S> {
         Self {
             state,
@@ -38,10 +40,13 @@ impl<S: Send + Sync + 'static> Router<S> {
         }
     }
 
+    /// A router with no state.
     pub fn stateless() -> Router<()> {
         Router::new(Arc::default())
     }
 
+    /// Adds a handler for a route. If the handler panics, the client gets an
+    /// [`InternalError`](struct@InternalError) back.
     pub fn route<R: Route, F: Future<Output = R::Response> + Send + 'static>(
         self,
         handler: fn(TransitCx<S>, R::Request) -> F,
@@ -78,6 +83,7 @@ impl<S: Send + Sync + 'static> Router<S> {
         self
     }
 
+    /// Finishes the router. One router can serve on several transports at once.
     pub fn build(self) -> Arc<Self> {
         info!(routes = self.routes.len(), "Router built");
         Arc::new(self)

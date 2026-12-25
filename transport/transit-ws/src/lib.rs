@@ -1,5 +1,10 @@
 #![cfg_attr(feature = "nightly", feature(error_generic_member_access))]
 
+//! WebSocket transport for [transit] servers, on top of another transport.
+//! Browsers connect to it with `transit-wasm`.
+//!
+//! [transit]: https://codeberg.org/tendulkar/transit
+
 use std::{
     fmt::{self, Debug},
     io,
@@ -24,6 +29,8 @@ use snafu::prelude::*;
 use transit_rt::{Runtime, send::ArchSend};
 use transit_transport::ServerTransport;
 
+/// A websocket's binary messages. Other messages are skipped, and a close
+/// ends the stream.
 pub struct BinaryOnly<T>(WebSocketReceiver<T>);
 
 impl<T: AsyncRead + AsyncWrite + Unpin> Stream for BinaryOnly<T> {
@@ -41,12 +48,14 @@ impl<T: AsyncRead + AsyncWrite + Unpin> Stream for BinaryOnly<T> {
     }
 }
 
+/// A websocket as a byte stream.
 pub struct WsStream<T> {
     read: ByteReader<BinaryOnly<T>>,
     write: BufWriter<ByteWriter<WebSocketSender<T>>>,
 }
 
 impl<T: AsyncRead + AsyncWrite + Unpin> WsStream<T> {
+    /// Wraps an accepted websocket.
     pub fn new(ws: WebSocketStream<T>) -> Self {
         let (tx, rx) = ws.split();
         Self {
@@ -84,29 +93,40 @@ impl<T: AsyncRead + AsyncWrite + Unpin> AsyncWrite for WsStream<T> {
     }
 }
 
+/// Where a [`TransitWs`] server accepts websockets.
 #[derive(Clone)]
 pub struct WsListenOptions {
+    /// The path websockets connect to. Other paths get a 404.
     pub path: String,
+    /// Passed through to tungstenite.
     pub config: WebSocketConfig,
 }
 
+/// The listener for [`TransitWs`].
 pub struct WsListener<I: ServerTransport> {
     inner: I::Listener,
     opts: Arc<WsListenOptions>,
 }
 
 #[derive(Debug, Snafu)]
+/// Why accepting a websocket failed.
 pub enum WsError<I: snafu::AsErrorSource + fmt::Display> {
+    /// The transport underneath failed.
     #[snafu(display("{source}"))]
     Inner { source: I },
 
+    /// The websocket handshake failed.
     #[snafu(display("websocket handshake failed"))]
     Handshake { source: tungstenite::Error },
 
+    /// The websocket handshake took longer than 10 seconds.
     #[snafu(display("websocket handshake timed out"))]
     HandshakeTimeout,
 }
 
+/// Websockets on top of another transport, like `TransitWs<TransitTcp>`. It
+/// listens with the other transport's options paired with
+/// [`WsListenOptions`].
 pub struct TransitWs<I>(::std::marker::PhantomData<fn(I)>);
 impl<I: ServerTransport> ServerTransport for TransitWs<I>
 where

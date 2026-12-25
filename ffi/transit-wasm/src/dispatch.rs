@@ -8,6 +8,8 @@ use wasm_bindgen_futures::JsFuture;
 
 use crate::Transit;
 
+/// Registers a JavaScript function to handle a dispatch, and returns its
+/// handle. The generated `on_<name>` functions call this.
 pub fn on<D>(transit: &Transit, handler: js_sys::Function) -> impl Future<Output = D::Tx> + 'static
 where
     D: Dispatch,

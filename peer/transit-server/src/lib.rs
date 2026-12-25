@@ -1,3 +1,11 @@
+//! The server half of [transit], a typed RPC framework.
+//!
+//! Add handlers to a [`Router`], then run it with [`serve`]. See the [server
+//! guide].
+//!
+//! [transit]: https://codeberg.org/tendulkar/transit
+//! [server guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/server.md
+
 use std::{sync::Arc, time::Duration};
 
 use async_lock::Semaphore;
@@ -9,26 +17,28 @@ use transit_transport::ServerTransport;
 use crate::router::Router;
 
 mod connection;
+/// What handlers get alongside their requests.
 pub mod cx;
+/// Routes and their handlers.
 pub mod router;
 
+/// Limits and timeouts for [`serve`].
 #[derive(Clone, Debug)]
 pub struct ServeOptions {
-    /// The max size of each frame, in bytes. Defaults to 5MiB (5 * 1024 * 1024)
+    /// Max size of each frame, in bytes. Defaults to 5 MiB.
     pub max_frame_len: usize,
 
-    /// Max requests handled at once, per connection. Requests and responses can
-    /// each be up to `max_frame_len`, so worst-case memory per connection
-    /// is a small multiple of `max_in_flight * max_frame_len`.
+    /// Max requests handled at once, per connection. Defaults to 64.
     pub max_in_flight: usize,
 
-    /// Max open connections.
+    /// Max open connections. New ones wait for a free slot. Defaults to 512.
     pub max_connections: usize,
 
-    /// Close a connection after this long with no new requests.
+    /// Close a connection after this long with nothing in flight. Defaults to
+    /// 60s.
     pub idle_timeout: Duration,
 
-    /// How long a connection keeps reading after a goaway.
+    /// How long a closing connection keeps reading. Defaults to 5s.
     pub goaway_grace: Duration,
 }
 
@@ -44,6 +54,26 @@ impl Default for ServeOptions {
     }
 }
 
+/// Listens with the transport and handles each request with the router. Each
+/// connection runs on its own task.
+///
+/// # Errors
+///
+/// Returns the transport's error if listening fails.
+///
+/// # Panics
+///
+/// If `max_frame_len` is below [`QFRAME_OVERHEAD`] or above [`MAX_FRAME_LEN`].
+///
+/// # Example
+///
+/// ```ignore
+/// let router = Router::new(Arc::new(state))
+///     .route::<GetUser, _>(get_user)
+///     .build();
+///
+/// serve::<RtTokio, TransitTcp, _>(addr, ServeOptions::default(), router).await?;
+/// ```
 pub async fn serve<Rt: Runtime, Tr: ServerTransport, S: Send + Sync>(
     listen_opts: Tr::ListenOptions,
     serve_opts: ServeOptions,

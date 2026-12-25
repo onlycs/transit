@@ -32,7 +32,7 @@ An over-long frame closes the connection because nothing after it can be trusted
 | Reading one frame, once its length has arrived | 30s                            | both                                |
 | Writing one frame                              | 30s                            | both                                |
 | TLS and websocket handshakes                   | 10s                            | server                              |
-| `cx.dispatch`                                  | none                           | server, see [dispatch](dispatch.md) |
+| A dispatch                                     | none                           | server, see [dispatch](dispatch.md) |
 
 A timed-out `route` call fails on its own, and the connection stays up. A frame read or write that times out closes the connection.
 
@@ -40,7 +40,7 @@ A timed-out `route` call fails on its own, and the connection stays up. A frame 
 
 The server closes connections nobody is using:
 
-1. No request has arrived for `idle_timeout` (60s), and none are running.
+1. Nothing has arrived for `idle_timeout` (60s), and no request or dispatch is in flight.
 2. The server sends a **goaway**.
 3. If the client has nothing in flight, it closes the connection. Its next request reconnects.
 4. The server keeps reading for `goaway_grace` (5s), in case a request was already on its way. Anything that arrives in that time still gets handled, and the wait starts over.
@@ -54,7 +54,7 @@ Clients don't send goaways. Their connections stay open until the server, the ne
 
 The client reconnects lazily: when a connection has died, the next `route` call opens a new one before sending. Requests that were in flight when it died fail with "connection closed", and nothing gets retried for you.
 
-Dispatch handlers registered on the client survive a reconnect. But the server only knows about a `NotifyTx` from requests on the connection it came in on, so after reconnecting, send it again.
+Dispatch handlers registered on the client survive a reconnect. But the server only knows about a `NotifyTx` from requests on the connection it came in on, so after reconnecting, send it again. The client's `on_close` runs a callback every time a connection closes, which is the place to do that.
 
 ## When things break
 
@@ -62,6 +62,7 @@ Dispatch handlers registered on the client survive a reconnect. But the server o
 | ------------------------------------------------- | ----------------------------------------- | -------------------------------------- |
 | Your handler returned an error                    | your error                                | stays up                               |
 | Your handler panicked                             | `InternalError`                           | stays up                               |
+| A client's dispatch handler panicked or threw     | `InternalError`, on the server            | stays up                               |
 | Request didn't decode                             | `InternalError`                           | stays up                               |
 | Server has no such route, or the types differ     | "unknown route"                           | stays up                               |
 | Client and server disagree on `unstable`          | "stability mismatch"                      | stays up                               |

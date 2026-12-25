@@ -1,5 +1,14 @@
 #![cfg_attr(feature = "nightly", feature(error_generic_member_access))]
 
+//! uniffi bindings for [transit] clients.
+//!
+//! A protocol crate with its `uniffi` feature should depend on this crate and
+//! export [`connect`] along with a function for each route and
+//! dispatche. See the [uniffi guide].
+//!
+//! [transit]: https://codeberg.org/tendulkar/transit
+//! [uniffi guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/client-uniffi.md
+
 use std::{self, fmt, sync::Arc};
 
 use snafu::Snafu;
@@ -15,41 +24,61 @@ use uniffi::{Error, Object, Record};
 
 uniffi::setup_scaffolding!("transit");
 
+/// Which certificate authorities to trust.
 #[uniffi::remote(Enum)]
 pub enum RootCa {
+    /// Whatever this platform trusts.
     Internal,
-    Bytes(Vec<u8>),
+    /// Only the CAs in this PEM.
+    Pem(Vec<u8>),
 }
 
+/// A client certificate chain and its private key, as PEM, for servers that
+/// require one.
 #[uniffi::remote(Record)]
 pub struct ClientAuth {
+    /// The certificate chain, as PEM.
     pub cert_chain: Vec<u8>,
+    /// The private key, as PEM.
     pub key: Vec<u8>,
 }
 
+/// How to connect over TLS.
 #[derive(Record)]
 pub struct TlsOptions {
+    /// The name the server's certificate has to match.
     pub server_name: String,
+    /// Which certificate authorities to trust.
     pub ca: RootCa,
+    /// A client certificate, for servers that require one.
     pub client: Option<ClientAuth>,
 }
 
+/// Where to connect, and whether to use TLS.
 #[derive(Record)]
 pub struct ConnectOptions {
+    /// The server's host name or IP address.
     pub address: String,
+    /// The server's port.
     pub port: u16,
+    /// TLS settings, or `None` for plain TCP.
     pub tls: Option<TlsOptions>,
 }
 
+/// A connection to a transit server, which reconnects when it needs to.
 #[derive(Object)]
 pub enum Transit {
     Tls(TransitClient<RtAsyncIo, TransitTls<TransitTcp>>),
     NoTls(TransitClient<RtAsyncIo, TransitTcp>),
 }
 
+/// An error from transit itself rather than the protocol, like a closed
+/// connection or a timeout.
 #[derive(Clone, Debug, Record)]
 pub struct TransitError {
+    /// A one-line message.
     pub display: String,
+    /// The full report, with every cause.
     pub report: String,
 }
 
@@ -72,6 +101,8 @@ impl fmt::Display for TransitError {
 }
 
 impl Transit {
+    /// Sends a request and waits for the response. The generated route
+    /// functions call this.
     pub async fn route<R: Route>(&self, q: R::Request) -> Result<R::Response, TransitError> {
         match self {
             Self::Tls(tls) => tls.route::<R>(q).await.map_err(TransitError::from),
@@ -79,6 +110,8 @@ impl Transit {
         }
     }
 
+    /// Registers a handler for dispatches from the server, and returns a handle
+    /// to send to the server. The generated `on_<name>` functions call this.
     pub async fn dispatch<D, F, H>(&self, handler: H) -> D::Tx
     where
         D: Dispatch,
@@ -91,6 +124,8 @@ impl Transit {
         }
     }
 
+    /// Unregisters a dispatch handler. The generated `off_<name>` functions
+    /// call this.
     pub async fn dispatch_cancel(&self, tx: impl transit_core::__private::DispatchTx) {
         match self {
             Self::Tls(tls) => tls.dispatch_cancel(tx).await,
@@ -99,14 +134,17 @@ impl Transit {
     }
 }
 
-/// Run every time the connection closes. See [`Transit::on_close`].
+/// A callback for [`Transit::on_close`].
 #[uniffi::export(with_foreign)]
 pub trait CloseHandler: Send + Sync {
+    /// Called when the connection closes.
     fn closed(&self);
 }
 
 #[uniffi::export]
 impl Transit {
+    /// Runs a callback every time the connection closes. The client reconnects
+    /// on the next request.
     pub async fn on_close(&self, handler: Arc<dyn CloseHandler>) {
         let f = move || handler.closed();
 
@@ -117,6 +155,7 @@ impl Transit {
     }
 }
 
+/// The most detailed level [`begin_logging`] prints.
 #[derive(uniffi::Enum)]
 pub enum LogLevel {
     Trace,
@@ -126,6 +165,8 @@ pub enum LogLevel {
     Error,
 }
 
+/// Prints transit's logs to stdout, from this level up. Calling it twice
+/// will panic.
 #[uniffi::export]
 pub fn begin_logging(level: LogLevel) {
     use tracing_subscriber::{filter::Targets, layer::SubscriberExt, util::SubscriberInitExt};
@@ -144,6 +185,7 @@ pub fn begin_logging(level: LogLevel) {
     tracing_subscriber::registry().with(filter).with(fmt).init();
 }
 
+/// Why [`connect`] failed.
 #[derive(Snafu, Debug, Error)]
 pub enum ConnectError {
     #[snafu(display("{display}"))]
@@ -152,12 +194,14 @@ pub enum ConnectError {
 
 #[uniffi::export]
 impl ConnectError {
+    /// A one-line message.
     pub fn display(&self) -> String {
         match self {
             Self::Inner { display, .. } => display.clone(),
         }
     }
 
+    /// A full report, with every cause.
     pub fn report(&self) -> String {
         match self {
             Self::Inner { report, .. } => report.clone(),
@@ -174,6 +218,7 @@ impl ConnectError {
     }
 }
 
+/// Connect to a server.
 #[uniffi::export]
 pub async fn connect(opts: ConnectOptions) -> Result<Arc<Transit>, ConnectError> {
     let addr = format!("{}:{}", opts.address, opts.port);

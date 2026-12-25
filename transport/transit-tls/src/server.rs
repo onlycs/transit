@@ -17,15 +17,19 @@ use transit_transport::ServerTransport;
 
 use crate::{TransitTls, provider};
 
+/// Why listening or accepting failed.
 #[core_error]
 pub enum TlsError<E: AsErrorSource + fmt::Display> {
+    /// The transport underneath failed.
     #[snafu(display("{source}"))]
     Inner { source: E },
 
+    /// The TLS handshake failed.
     #[snafu(display("tls handshake failure"))]
     Tls { source: io::Error },
 }
 
+/// Why [`TlsOptions::build`] failed.
 #[core_error]
 pub enum ConfigError {
     #[snafu(display("failed to parse certificate chain (expected PEM)"))]
@@ -50,26 +54,32 @@ pub enum ConfigError {
     ServerConfig { source: rustls::Error },
 }
 
-/// What `TransitTls<I>` listens with: the inner transport's options and any
-/// rustls config.
+/// What [`TransitTls`] listens with. Build one from [`TlsOptions`], or fill it
+/// in yourself for a custom rustls config.
 #[derive(Clone)]
 pub struct TlsConfig<O> {
+    /// The transport underneath's listen options.
     pub inner: O,
+    /// The rustls config.
     pub config: Arc<ServerConfig>,
 }
 
-/// Commonly used options for when you're doing nothing fancy. Use
-/// [`TlsOptions::build()`] to pass into transit. Everything is pem.
+/// The usual server options. [`build`](Self::build) turns them into a
+/// [`TlsConfig`].
 #[derive(Clone)]
 pub struct TlsOptions<O> {
+    /// The transport underneath's listen options.
     pub inner: O,
+    /// The server's certificate chain, as PEM.
     pub cert_chain: Vec<u8>,
+    /// The server's private key, as PEM.
     pub private_key: Vec<u8>,
-    /// Require client certificates signed by one of these CAs (mTLS).
+    /// Require client certificates signed by one of these CAs, as PEM.
     pub client_ca: Option<Vec<u8>>,
 }
 
 impl<O> TlsOptions<O> {
+    /// Parses the certificates and builds the rustls config.
     pub fn build(self) -> Result<TlsConfig<O>, ConfigError> {
         let certs = CertificateDer::pem_slice_iter(&self.cert_chain)
             .collect::<Result<Vec<_>, _>>()
@@ -117,9 +127,13 @@ impl<O> TlsOptions<O> {
     }
 }
 
+/// A listener or pending connection from the transport underneath, with the
+/// TLS acceptor to finish it.
 #[derive(Clone)]
 pub struct WithAcceptor<I> {
+    /// The transport underneath's listener or pending connection.
     pub inner: I,
+    /// The rustls acceptor.
     pub acceptor: TlsAcceptor,
 }
 

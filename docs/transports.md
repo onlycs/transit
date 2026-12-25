@@ -65,7 +65,7 @@ use transit_tls::{TransitTls, client::{ClientAuth, RootCa, TlsOptions}};
 let tls = TlsOptions {
     inner: "example.com:8443".to_string(),
     server_name: "example.com".to_string(), // a hostname or an IP address
-    ca: RootCa::Internal, // the platform's verifier. RootCa::Bytes(ca_pem) to trust only your CA
+    ca: RootCa::Internal, // the platform's verifier. RootCa::Pem(ca_pem) to trust only your CA
     client: Some(ClientAuth {
         cert_chain: std::fs::read("client.pem")?,
         key: std::fs::read("client-key.pem")?,
@@ -96,7 +96,7 @@ Things to know:
 - **Crypto providers:** `aws-lc` (the default) or `ring`. ring is easier to cross-compile, so pick it for Android and iOS: `default-features = false, features = ["ring"]`, on `transit-tls`, or on `transit-ffi` for uniffi builds. `TlsOptions::build` uses the process-wide default provider if you've installed one.
 - **mTLS rejections:** with TLS 1.3, a client without a good certificate finishes its handshake before the server says no. Its first request fails with "connection closed", not `connect`.
 - **Handshake time:** the server gives each TLS handshake 10 seconds.
-- **Android:** the platform verifier (`RootCa::Internal`) needs JNI setup first, see [rustls-platform-verifier](https://github.com/rustls/rustls-platform-verifier#android). `RootCa::Bytes` skips it.
+- **Android:** the platform verifier (`RootCa::Internal`) needs JNI setup first, see [rustls-platform-verifier](https://github.com/rustls/rustls-platform-verifier#android). `RootCa::Pem` skips it.
 
 ### Websockets
 

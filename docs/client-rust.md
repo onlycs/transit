@@ -44,7 +44,7 @@ let client = TransitClient::<RtTokio, TransitTls<TransitTcp>>::connect(
     TlsOptions {
         inner: "example.com:8443".to_string(),
         server_name: "example.com".to_string(),
-        ca: RootCa::Internal, // the platform's certs. RootCa::Bytes(pem) for your own CA
+        ca: RootCa::Internal, // the platform's certs. RootCa::Pem(pem) for your own CA
         client: None,         // Some(ClientAuth { cert_chain, key }) for mTLS
     }
     .build()?,
@@ -73,4 +73,4 @@ Everything is PEM. Or skip `TlsOptions` and pass your own rustls config. See [tr
 
 ## Being called back
 
-`client.dispatch::<Notify, _, _>(handler).await` registers a handler for a `dispatch!` and gives you a `NotifyTx` to send to the server. See [dispatch](dispatch.md).
+`client.dispatch::<Notify, _, _>(handler).await` registers a handler for a `dispatch!` and gives you a `NotifyTx` to send to the server. `client.dispatch_cancel(tx)` removes it, and `client.on_close(callback)` runs a callback every time the connection closes, so you can send your `NotifyTx`s again. See [dispatch](dispatch.md).

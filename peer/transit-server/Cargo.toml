@@ -2,9 +2,12 @@
 name = "transit-server"
 version.workspace = true
 edition.workspace = true
+description = "Rust server for transit, a typed RPC framework"
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
-async-lock = "3.4.2"
+async-lock.workspace = true
 bitcode.workspace = true
 futures.workspace = true
 hex.workspace = true
@@ -17,9 +20,3 @@ transit-transport.workspace = true
 
 [features]
 nightly = ["transit-core/nightly", "transit-peer/nightly"]
-
-[dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
-transit-client.workspace = true
-transit-tcp.workspace = true
-transit-tokio = { path = "../../runtime/transit-tokio" }

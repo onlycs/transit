@@ -2,9 +2,11 @@
 name = "transit-tls"
 version.workspace = true
 edition.workspace = true
+description = "TLS (rustls) transport for transit"
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
-futures.workspace = true
 futures-rustls = { version = "0.26.0", default-features = false, features = ["tls12", "logging"] }
 rustls = { version = "0.23.46", default-features = false, features = ["std", "tls12", "logging"] }
 rustls-platform-verifier = "0.7.1"
@@ -20,3 +22,7 @@ default = ["aws-lc"]
 aws-lc = ["rustls/aws_lc_rs", "rustls/prefer-post-quantum"]
 ring = ["rustls/ring"]
 nightly = ["snafu/unstable-provider-api", "transit-core/nightly"]
+
+[package.metadata.cargo-machete]
+# Only used by #[core_error]'s output.
+ignored = ["transit-core"]

@@ -2,7 +2,7 @@
 
 ## Route ids
 
-Every route and dispatch has a 64-bit id, worked out at compile time:
+Every route has a 64-bit id, worked out at compile time:
 
 ```text
 xxh3(route name, hash(request type), hash(response type))
@@ -11,6 +11,8 @@ xxh3(route name, hash(request type), hash(response type))
 The response type is the whole `Result<T, E>`, so the error is in there too. Type hashes go all the way down: a struct's hash covers its fields, their types, and their fields, and so on.
 
 A request carries its route id, and the server looks it up. If the client's types are different from the server's in any way, the ids don't match, and the client gets "unknown route". Not a decode error, not garbage: you find out right away which route is out of date.
+
+Dispatches don't get this. The server reaches a handler by the id inside its `NotifyTx`, which the client picks, so nothing checks that their types match. A client handler that can't decode a dispatch answers with an `InternalError`. If you change a dispatch's types, give it a new name, the same as a route.
 
 ### What changes an id
 

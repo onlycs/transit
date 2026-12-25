@@ -5,12 +5,14 @@ use std::{
 };
 
 use futures::{AsyncRead, AsyncWrite};
-use transit_transport::ClientTransport;
 use transit_rt::{Runtime, send::ArchSend};
+use transit_transport::ClientTransport;
 use ws_stream_wasm::{WsErr, WsMeta};
 
+/// The browser's WebSocket. Connects to a `ws://` or `wss://` URL.
 pub struct TransitWsBrowser;
 
+/// A browser websocket as a byte stream.
 pub struct BrowserWsIo {
     io: async_io_stream::IoStream<ws_stream_wasm::WsStreamIo, Vec<u8>>,
     _meta: WsMeta,

@@ -12,7 +12,9 @@ use crate::{
 /// `route_<name>(transit, [request])`, resolving to `{ Ok } | { Err }`, and
 /// the `NameFfiError` class that `Err` holds.
 pub fn route(def: &RoutableDef) -> TokenStream {
-    let RoutableDef { name, request, err, .. } = def;
+    let RoutableDef {
+        name, request, err, ..
+    } = def;
     let cfg = paths::cfg_wasm();
     let wbg = paths::wasm_bindgen_attr();
     let wasm = paths::wasm();
@@ -20,7 +22,11 @@ pub fn route(def: &RoutableDef) -> TokenStream {
     let snafu = paths::snafu();
     let serde_crate = paths::private_str("serde");
     let p = paths::private();
-    let Names { request_ts, response_ts, .. } = Names::of(name);
+    let Names {
+        request_ts,
+        response_ts,
+        ..
+    } = Names::of(name);
 
     let function = format_ident!("route_{}", name.to_string().to_snake_case());
     let error_type = format_ident!("{name}FfiError");
@@ -139,7 +145,11 @@ pub fn dispatch(name: &syn::Ident) -> TokenStream {
     let wbg = paths::wasm_bindgen_attr();
     let wasm = paths::wasm();
     let wp = paths::wasm_private();
-    let Names { request_ts, reply_ts, .. } = Names::of(name);
+    let Names {
+        request_ts,
+        reply_ts,
+        ..
+    } = Names::of(name);
 
     let on = format_ident!("on_{}", name.to_string().to_snake_case());
     let off = format_ident!("off_{}", name.to_string().to_snake_case());

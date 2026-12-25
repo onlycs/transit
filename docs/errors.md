@@ -112,7 +112,7 @@ Use `InternalError!()`, the macro:
 ```rust
 InternalError!(ctx(none), "my message with formatting {}", 6);               // no source error
 InternalError!(ctx(display my_source), "my message, more formatting {}", 7); // logs the source's Display
-InternalError!(ctx(my_source_error), "even more formatting {}", 9);           // logs the full std::error::Error report
+InternalError!(ctx(my_source_error), "even more formatting {}", 9);          // logs the full std::error::Error report
 ```
 
 These name `tracing` and `snafu` directly, so the crate using them needs both as dependencies.

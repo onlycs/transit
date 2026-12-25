@@ -2,6 +2,9 @@
 name = "transit-tokio"
 version.workspace = true
 edition.workspace = true
+description = "Tokio runtime support for transit"
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 tokio = { version = "1.54.1", features = ["time", "rt"] }

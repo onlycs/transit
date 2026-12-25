@@ -2,11 +2,13 @@
 name = "transit-rt"
 version.workspace = true
 edition.workspace = true
+description = "transit's async runtime abstraction"
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
 event-listener = "5.4.2"
 futures.workspace = true
-tracing.workspace = true
 
 [features]
 futures-not-send = []

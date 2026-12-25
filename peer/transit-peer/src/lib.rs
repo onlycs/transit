@@ -1,5 +1,8 @@
 #![cfg_attr(feature = "nightly", feature(error_generic_member_access))]
 
+//! The connection engine under `transit-client` and `transit-server`. You
+//! won't need it unless you're building one of those.
+
 mod flight;
 mod io;
 mod registry;

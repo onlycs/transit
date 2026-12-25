@@ -38,7 +38,7 @@ uniffi-bindgen-go --library target/release/libmy_proto.so --out-dir bindings/go
 You get three modules:
 
 - yours, with your types, routes and dispatches
-- `transit`: `connect`, `Transit`, `TransitError`, `begin_logging`
+- `transit`: `connect`, `Transit`, `TransitError`, `CloseHandler`, `begin_logging`
 - `transit_core`: `InternalError`
 
 ## Connecting
@@ -51,7 +51,7 @@ t = await transit.connect(transit.ConnectOptions(address="127.0.0.1", port=8080,
 
 For TLS, pass `tls=transit.TlsOptions(server_name="example.com", ca=transit.RootCa.INTERNAL(), client=None)`.
 
-- `RootCa.BYTES(pem)` trusts only your own CA.
+- `RootCa.PEM(pem)` trusts only your own CA.
 - `client=transit.ClientAuth(cert_chain=pem, key=pem)` turns on mTLS.
 
 Everything is PEM. Building for Android or iOS? Use the `ring` crypto provider, it cross-compiles more easily. See [transports](transports.md#tls).
@@ -140,6 +140,18 @@ tx := my_proto.OnNotify(t, OnNotify{})
 ```
 
 If your handler throws something that isn't the dispatch's error type, the server gets an `InternalError`.
+
+`off_notify(t, tx)` removes the handler.
+
+When the connection closes, the server forgets every `NotifyTx` it was given. `t.on_close(handler)` calls a `transit.CloseHandler` every time that happens, so that's where to send them again. Sending one reconnects. It's called from transit's executor thread, so hand the work to your own loop:
+
+```python
+class OnClose(transit.CloseHandler):
+    def closed(self):
+        asyncio.run_coroutine_threadsafe(resubscribe(), loop)
+
+await t.on_close(OnClose())
+```
 
 The whole flow, server side included, is in [dispatch](dispatch.md).
 

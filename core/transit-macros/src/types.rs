@@ -12,7 +12,10 @@ fn derives_from_attr(attr: TokenStream) -> syn::Result<Derives> {
 
     if let Some(option) = syn::parse2::<Option<syn::Ident>>(attr)? {
         if option != "no_debug" {
-            return Err(syn::Error::new(option.span(), "expected `no_debug` or nothing"));
+            return Err(syn::Error::new(
+                option.span(),
+                "expected `no_debug` or nothing",
+            ));
         }
         derives.debug = false;
     }
@@ -27,7 +30,10 @@ pub fn record(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let mut item: syn::ItemStruct = syn::parse2(item)?;
 
     let syn::Fields::Named(named) = &mut item.fields else {
-        return Err(syn::Error::new_spanned(&item, "#[record] needs a struct with named fields"));
+        return Err(syn::Error::new_spanned(
+            &item,
+            "#[record] needs a struct with named fields",
+        ));
     };
 
     // Missing and `undefined` both mean `None` in the browser.

@@ -1,7 +1,14 @@
+//! async-io support for [transit], for programs without an async runtime of
+//! their own.
+//!
+//! [transit]: https://codeberg.org/tendulkar/transit
+
 use std::time::Duration;
 
 use transit_rt::{Runtime, send::ArchSend};
 
+/// An async-io executor on a background thread, started the first time
+/// something is spawned.
 pub struct RtAsyncIo;
 
 impl RtAsyncIo {

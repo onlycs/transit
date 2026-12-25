@@ -10,10 +10,12 @@ pub(super) mod private {
     #[cfg(target_family = "wasm")]
     use wasm_bindgen::prelude::wasm_bindgen;
 
+    /// A standard error type. Automatically included in every use of `error!`
     #[error_shard("Internal server error: {message}")]
     #[snafu(module)]
     #[cfg_attr(target_family = "wasm", wasm_bindgen(getter_with_clone))]
     pub struct InternalError {
+        /// A message for the client
         pub message: String,
     }
 
@@ -130,6 +132,17 @@ where
     }
 }
 
+/// Builds an [`InternalError`](struct@crate::InternalError) and logs it with
+/// `warn!`.
+///
+/// `ctx(none)` logs just the message, `ctx(display source)` adds the source's
+/// `Display`, and `ctx(source)` adds a `std::error::Error`'s full report. The
+/// crate using it needs `tracing` and `snafu`.
+///
+/// ```ignore
+/// InternalError!(ctx(none), "no row for {id}");
+/// InternalError!(ctx(err), "couldn't load user {id}");
+/// ```
 #[macro_export]
 macro_rules! InternalError {
     // CASE: dev just wants a new InternalError
@@ -186,6 +199,14 @@ macro_rules! InternalError {
     };
 }
 
+/// A snafu context that turns an error into an
+/// [`InternalError`](struct@crate::InternalError) with this message, and logs
+/// the original. Use `via(display)` for errors that aren't
+/// `std::error::Error`.
+///
+/// ```ignore
+/// let user = res.context(InternalErrorContext!("couldn't load user {id}"))?;
+/// ```
 #[macro_export]
 macro_rules! InternalErrorContext {
     // CASE: dev wants to use .context() with this macro, but source is not StdError
@@ -207,6 +228,13 @@ macro_rules! InternalErrorContext {
     };
 }
 
+/// A snafu context that turns an error into one of your protocol's errors, and
+/// logs the original. Use `via(display)` for errors that aren't
+/// `std::error::Error`.
+///
+/// ```ignore
+/// let user = res.context(TransitErrorContext!(NotFound { id }))?;
+/// ```
 #[macro_export]
 macro_rules! TransitErrorContext {
     (via(display), $into:expr) => {

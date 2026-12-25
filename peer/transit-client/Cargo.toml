@@ -2,9 +2,12 @@
 name = "transit-client"
 version.workspace = true
 edition.workspace = true
+description = "Rust client for transit, a typed RPC framework"
+license.workspace = true
+repository.workspace = true
 
 [dependencies]
-async-lock = "3.4.2"
+async-lock.workspace = true
 bitcode.workspace = true
 futures.workspace = true
 hex.workspace = true

@@ -1,8 +1,8 @@
 use std::io;
 
 use async_net::TcpStream;
-use transit_transport::ClientTransport;
 use transit_rt::send::ArchSend;
+use transit_transport::ClientTransport;
 
 use crate::TransitTcp;
 

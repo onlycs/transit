@@ -8,13 +8,18 @@ const _SZ_FRAMELEN: usize = mem::size_of::<FrameLen>();
 const _SZ_MESSAGEID: usize = mem::size_of::<MessageId>();
 const _SZ_QID: usize = mem::size_of::<RequestId>();
 
+/// Bytes a request adds on the wire, length prefix included.
 pub const QWFRAME_OVERHEAD: usize = _SZ_FRAMELEN + _SZ_MESSAGEID + _SZ_QID;
+/// Bytes a response adds on the wire, length prefix included.
 pub const PWFRAME_OVERHEAD: usize = _SZ_FRAMELEN + _SZ_MESSAGEID;
 
+/// Bytes a request frame adds, not counting the length prefix.
 pub const QFRAME_OVERHEAD: usize = _SZ_MESSAGEID + _SZ_QID;
+/// Bytes a response frame adds, not counting the length prefix.
 pub const PFRAME_OVERHEAD: usize = _SZ_MESSAGEID;
 
 pub const MIN_FRAME_LEN: usize = _SZ_MESSAGEID;
+/// The largest frame the length prefix can describe.
 pub const MAX_FRAME_LEN: usize = FrameLen::MAX as usize;
 
 pub type FrameLen = u32;

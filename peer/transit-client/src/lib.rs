@@ -1,5 +1,13 @@
 #![cfg_attr(feature = "nightly", feature(error_generic_member_access))]
 
+//! The Rust client for [transit], a typed RPC framework.
+//!
+//! [`connect`](TransitClient::connect) to a server, then call its routes with
+//! [`route`](TransitClient::route). See the [client guide].
+//!
+//! [transit]: https://codeberg.org/tendulkar/transit
+//! [client guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/client-rust.md
+
 pub mod connection;
 pub mod dispatch;
 
@@ -11,8 +19,8 @@ use tracing::{debug, info};
 use transit_core::{
     __private::DispatchTx,
     Dispatch, InternalSnafu, Route,
-    frame::{MAX_FRAME_LEN, MessageId, MetaRequest, PFRAME_OVERHEAD},
-    route::{FromInternal, RoutableExt},
+    frame::{MAX_FRAME_LEN, MessageId, MetaRequest, QFRAME_OVERHEAD},
+    route::{FromInternal, RouteExt},
 };
 use transit_macros::core_error;
 use transit_peer::PeerOptions;
@@ -27,22 +35,31 @@ use crate::{
     dispatch::DispatchRegistry,
 };
 
+/// Why a request failed
 #[core_error]
 pub enum RouteError<E: AsErrorSource> {
+    /// The connection failed while the request was in flight.
     #[snafu(display("{source}"), context(false))]
     Inner { source: ConnectionError },
 
+    /// Connecting, or reconnecting, failed.
     #[snafu(display("connection failed"))]
     Connect { source: E },
 
+    /// No response within [`ClientOptions::timeout`].
     #[snafu(display("timed out"))]
     Timeout,
 }
 
+/// Limits and timeouts for a [`TransitClient`].
 #[derive(Clone)]
 pub struct ClientOptions {
+    /// How long a request waits for its response. Defaults to 60s.
     pub timeout: Duration,
+    /// Max requests in flight at once. Also caps how many dispatches run at
+    /// once. Defaults to 64.
     pub max_in_flight: usize,
+    /// Max size of each frame from the server, in bytes. Defaults to 5 MiB.
     pub max_response_len: usize,
 }
 
@@ -62,6 +79,7 @@ impl<T: Fn() + ArchSend + ArchSync> CloseFn for T {}
 type CloseHandler = Arc<dyn CloseFn>;
 type CloseHandlers = Arc<RwLock<Vec<CloseHandler>>>;
 
+/// A connection to a transit server, which reconnects when it needs to.
 pub struct TransitClient<Rt: Runtime, Tr: ClientTransport> {
     connection: Mutex<Arc<Connection>>,
     connect_opts: Tr::ConnectOptions,
@@ -121,6 +139,8 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         Ok(conn)
     }
 
+    /// Sends a request and waits for the response, reconnecting first if the
+    /// connection has closed. Requests aren't retried.
     pub async fn route<R: Route>(
         &self,
         q: R::Request,
@@ -142,6 +162,22 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         }
     }
 
+    /// Registers a handler for dispatches from the server, and returns a handle
+    /// to send to the server.
+    ///
+    /// The handle stays valid across reconnects, but the server needs it again
+    /// on each new connection. If the handler panics, the server gets an
+    /// [`InternalError`](struct@transit_core::InternalError) back.
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let tx = client
+    ///     .dispatch::<Notify, _, _>(|event| async move { println!("{event:?}") })
+    ///     .await;
+    ///
+    /// client.route::<Subscribe>(tx).await??;
+    /// ```
     pub async fn dispatch<D: Dispatch, F, Fut>(&self, f: F) -> D::Tx
     where
         F: Fn(D::Request) -> Fut + ArchSend + ArchSync + 'static,
@@ -168,21 +204,42 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         D::Tx::new(id)
     }
 
+    /// Unregisters a dispatch handler. Dispatches to it fail from then on.
     pub async fn dispatch_cancel(&self, tx: impl DispatchTx) {
         self.dispatch.remove(tx.id()).await
     }
 
+    /// Runs a callback every time the connection closes. The client reconnects
+    /// on the next request.
     pub async fn on_close(&self, f: impl Fn() + ArchSend + ArchSync + 'static) {
         self.on_close.write().await.push(Arc::new(f));
     }
 
+    /// Connects to a server.
+    ///
+    /// # Errors
+    ///
+    /// Returns the transport's error if connecting fails.
+    ///
+    /// # Panics
+    ///
+    /// If `max_response_len` is below [`QFRAME_OVERHEAD`] or above
+    /// [`MAX_FRAME_LEN`].
+    ///
+    /// # Example
+    ///
+    /// ```ignore
+    /// let client = TransitClient::<RtTokio, TransitTcp>::connect(addr, opts).await?;
+    ///
+    /// let user = client.route::<GetUser>(42).await??;
+    /// ```
     pub async fn connect(
         connect: Tr::ConnectOptions,
         client: ClientOptions,
     ) -> Result<Self, Tr::ConnectError> {
         assert!(
-            client.max_response_len >= PFRAME_OVERHEAD,
-            "Max response len is too short, must be at least {PFRAME_OVERHEAD}"
+            client.max_response_len >= QFRAME_OVERHEAD,
+            "Max response len is too short, must be at least {QFRAME_OVERHEAD}"
         );
 
         #[allow(clippy::absurd_extreme_comparisons)]
