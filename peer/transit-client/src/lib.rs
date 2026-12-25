@@ -6,7 +6,7 @@
 //! [`route`](TransitClient::route). See the [client guide].
 //!
 //! [transit]: https://codeberg.org/tendulkar/transit
-//! [client guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/client-rust.md
+//! [client guide]: https://codeberg.org/tendulkar/transit/wiki/client-rust
 
 pub mod connection;
 pub mod dispatch;

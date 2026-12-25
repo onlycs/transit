@@ -4,14 +4,14 @@
 //! framework. See the [protocol guide] for more information.
 //!
 //! [transit]: https://codeberg.org/tendulkar/transit
-//! [protocol guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/protocol.md
+//! [protocol guide]: https://codeberg.org/tendulkar/transit/wiki/protocol
 
 extern crate self as transit_core;
 
 mod dispatch;
 /// Plumbing for the error macros.
 pub mod error;
-/// The wire format. See [the spec](https://codeberg.org/tendulkar/transit/src/branch/main/docs/wire.md).
+/// The wire format. See [the spec](https://codeberg.org/tendulkar/transit/wiki/wire).
 pub mod frame;
 /// The traits routes and dispatches implement.
 pub mod route;

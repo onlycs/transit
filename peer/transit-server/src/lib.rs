@@ -4,7 +4,7 @@
 //! guide].
 //!
 //! [transit]: https://codeberg.org/tendulkar/transit
-//! [server guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/server.md
+//! [server guide]: https://codeberg.org/tendulkar/transit/wiki/server
 
 use std::{sync::Arc, time::Duration};
 
