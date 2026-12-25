@@ -868,6 +868,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
+name = "lz4_flex"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fd299669dda1653203f6964918007a601ac97198f71d3db01c6037f32f0c15db"
+
+[[package]]
 name = "manyhow"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1605,7 +1611,7 @@ dependencies = [
 
 [[package]]
 name = "transit-async-io"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-executor",
  "async-io",
@@ -1614,7 +1620,7 @@ dependencies = [
 
 [[package]]
 name = "transit-client"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -1632,11 +1638,12 @@ dependencies = [
 
 [[package]]
 name = "transit-core"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "bilge",
  "bitcode",
  "hex",
+ "lz4_flex",
  "rand",
  "serde",
  "snafu",
@@ -1652,7 +1659,7 @@ dependencies = [
 
 [[package]]
 name = "transit-ffi"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "snafu",
  "tracing",
@@ -1667,7 +1674,7 @@ dependencies = [
 
 [[package]]
 name = "transit-macros"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "heck",
  "itertools",
@@ -1678,12 +1685,13 @@ dependencies = [
 
 [[package]]
 name = "transit-peer"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-lock",
  "bitcode",
  "futures",
  "hex",
+ "lz4_flex",
  "snafu",
  "tracing",
  "transit-core",
@@ -1693,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "transit-reflect"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "type-signature",
  "xxhash-rust",
@@ -1701,7 +1709,7 @@ dependencies = [
 
 [[package]]
 name = "transit-rt"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "event-listener",
  "futures",
@@ -1709,7 +1717,7 @@ dependencies = [
 
 [[package]]
 name = "transit-server"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -1725,7 +1733,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tcp"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-net",
  "transit-rt",
@@ -1734,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tls"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "futures-rustls",
  "rustls",
@@ -1749,7 +1757,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tokio"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "tokio",
  "transit-rt",
@@ -1757,7 +1765,7 @@ dependencies = [
 
 [[package]]
 name = "transit-transport"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "futures",
  "snafu",
@@ -1766,7 +1774,7 @@ dependencies = [
 
 [[package]]
 name = "transit-wasm"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async_io_stream",
  "futures",
@@ -1789,7 +1797,7 @@ dependencies = [
 
 [[package]]
 name = "transit-ws"
-version = "0.3.1"
+version = "0.4.0"
 dependencies = [
  "async-tungstenite",
  "futures",

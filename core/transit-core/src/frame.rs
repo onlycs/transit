@@ -59,12 +59,15 @@ impl Buffer for &[u8] {
 }
 
 pub fn qwframe_encode(
-    msgid: MessageId,
+    mut msgid: MessageId,
     route: RequestId,
     dframe: impl AsRef<[u8]>,
 ) -> Result<Vec<u8>, FrameTooLong> {
     let dframe = dframe.as_ref();
+    let dlen = dframe.len();
     let len = QFRAME_OVERHEAD + dframe.len();
+
+    msgid.set_compressed(dlen >= 512 && msgid.compressed());
 
     trace!(
         len,
@@ -79,13 +82,19 @@ pub fn qwframe_encode(
     wframe.extend(len_bytes);
     wframe.extend(msgid.to_bytes());
     wframe.extend(route.to_le_bytes());
-    wframe.extend(dframe);
+    match msgid.compressed() {
+        true => wframe.extend(lz4_flex::block::compress_prepend_size(dframe)),
+        false => wframe.extend(dframe),
+    }
 
     Ok(wframe)
 }
 
-pub fn pwframe_encode(msgid: &MessageId, dframe: &[u8]) -> Result<Vec<u8>, FrameTooLong> {
+pub fn pwframe_encode(mut msgid: MessageId, dframe: &[u8]) -> Result<Vec<u8>, FrameTooLong> {
     let len = PFRAME_OVERHEAD + dframe.len();
+    let dlen = dframe.len();
+
+    msgid.set_compressed(dlen >= 512 && msgid.compressed());
 
     trace!(
         len,
@@ -99,7 +108,10 @@ pub fn pwframe_encode(msgid: &MessageId, dframe: &[u8]) -> Result<Vec<u8>, Frame
     let mut wframe = Vec::with_capacity(len + len_bytes.len());
     wframe.extend(len_bytes);
     wframe.extend(msgid.to_bytes());
-    wframe.extend(dframe);
+    match msgid.compressed() {
+        true => wframe.extend(lz4_flex::block::compress_prepend_size(dframe)),
+        false => wframe.extend(dframe),
+    }
 
     Ok(wframe)
 }
@@ -173,21 +185,23 @@ impl From<Direction> for DirectionRepr {
 pub struct MessageId {
     unstable_hashes: bool,
     pub direction: Direction,
-    reserved: u4,
+    pub compressed: bool,
+    reserved: u3,
     rest: u56,
 }
 
 impl MessageId {
-    pub fn generate(d: impl Into<Direction>) -> MessageId {
+    pub fn generate(d: impl Into<Direction>, compress: bool) -> MessageId {
         Self::new(
             cfg!(feature = "unstable"),
             d.into(),
+            compress,
             u56::extract_u64(rand::random(), 0),
         )
     }
 
     pub fn empty(d: impl Into<Direction>) -> MessageId {
-        Self::new(cfg!(feature = "unstable"), d.into(), u56::new(0))
+        Self::new(cfg!(feature = "unstable"), d.into(), false, u56::new(0))
     }
 
     pub const fn to_bytes(self) -> [u8; mem::size_of::<MessageId>()] {
@@ -200,12 +214,6 @@ impl MessageId {
 
     pub fn set_stability(&mut self) {
         self.set_unstable_hashes(cfg!(feature = "unstable"));
-    }
-
-    pub fn with_stability(self) -> Self {
-        let mut this = self;
-        this.set_stability();
-        this
     }
 
     pub fn set_meta(&mut self, meta: impl Into<Direction>) {

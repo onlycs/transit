@@ -4,30 +4,31 @@ members = ["core/*", "ffi/*", "runtime/*", "transport/*", "peer/*"]
 exclude = ["examples/idp-proto"]
 
 [workspace.package]
-version = "0.3.1"
+version = "0.4.0"
 edition = "2024"
 license = "MPL-2.0"
 repository = "https://codeberg.org/tendulkar/transit"
 
 [workspace.dependencies]
-transit-core = { path = "core/transit-core", version = "0.3.1" }
-transit-macros = { path = "core/transit-macros", version = "0.3.1" }
-transit-reflect = { path = "core/transit-reflect", version = "0.3.1" }
+transit-core = { path = "core/transit-core", version = "0.4.0" }
+transit-macros = { path = "core/transit-macros", version = "0.4.0" }
+transit-reflect = { path = "core/transit-reflect", version = "0.4.0" }
 
-transit-peer = { path = "peer/transit-peer", version = "0.3.1" }
-transit-client = { path = "peer/transit-client", version = "0.3.1" }
+transit-peer = { path = "peer/transit-peer", version = "0.4.0" }
+transit-client = { path = "peer/transit-client", version = "0.4.0" }
 
-transit-async-io = { path = "runtime/transit-async-io", version = "0.3.1" }
-transit-rt = { path = "runtime/transit-rt", version = "0.3.1" }
+transit-async-io = { path = "runtime/transit-async-io", version = "0.4.0" }
+transit-rt = { path = "runtime/transit-rt", version = "0.4.0" }
 
-transit-tcp = { path = "transport/transit-tcp", version = "0.3.1" }
-transit-tls = { path = "transport/transit-tls", version = "0.3.1", default-features = false }
-transit-transport = { path = "transport/transit-transport", version = "0.3.1" }
+transit-tcp = { path = "transport/transit-tcp", version = "0.4.0" }
+transit-tls = { path = "transport/transit-tls", version = "0.4.0", default-features = false }
+transit-transport = { path = "transport/transit-transport", version = "0.4.0" }
 
 async-lock = "3.4.2"
 bitcode = "=0.6.9"
 futures = "0.3.34"
 hex = "0.4.3"
+lz4_flex = { version = "1.0.0", default-features = false, features = ["std"] }
 rand = "0.10.5"
 serde = { version = "1", features = ["derive"] }
 snafu = "0.9.2"

@@ -31,6 +31,7 @@ uniffi = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 tsify = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
+lz4_flex.workspace = true
 
 [package.metadata.cargo-machete]
 ignored = ["tsify"] # Only used by #[error_shard]'s output on wasm.

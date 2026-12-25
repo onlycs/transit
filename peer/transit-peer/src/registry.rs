@@ -2,6 +2,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_lock::RwLock;
 use futures::channel::oneshot;
+use lz4_flex::block::DecompressError;
+use snafu::ResultExt;
 use tracing::{debug, trace, warn};
 use transit_core::frame::{Direction, MessageId, MessageIdTail};
 use transit_macros::core_error;
@@ -17,6 +19,9 @@ pub enum MessageError {
 
     #[snafu(display("service unavailable (goaway)"))]
     Goaway,
+
+    #[snafu(display("decompression failed"))]
+    Decompress { source: DecompressError },
 }
 
 type Response = Result<Vec<u8>, MessageError>;
@@ -38,7 +43,7 @@ impl Registry {
     pub(crate) fn handle<'a>(
         self: &'a Arc<Self>,
         msgid: MessageId,
-        dframe: &'a [u8],
+        cdframe: &'a [u8],
     ) -> ArchBoxFuture<'a, ()> {
         Box::pin(async move {
             let Direction::Response(meta) = msgid.direction() else {
@@ -71,8 +76,10 @@ impl Registry {
                 Err(UnknownRouteSnafu.build())
             } else if !msgid.has_equivalent_stability() {
                 Err(StabilityMismatchSnafu.build())
+            } else if msgid.compressed() {
+                lz4_flex::block::decompress_size_prepended(cdframe).context(DecompressSnafu)
             } else {
-                Ok(dframe.to_vec())
+                Ok(cdframe.to_vec())
             };
 
             trace!(msgid = hex::encode(msgid.to_bytes()), "Received response");

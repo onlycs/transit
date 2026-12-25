@@ -61,6 +61,8 @@ pub struct ClientOptions {
     pub max_in_flight: usize,
     /// Max size of each frame from the server, in bytes. Defaults to 5 MiB.
     pub max_response_len: usize,
+    /// Use compression for frames above 512B, true by default.
+    pub compress: bool,
 }
 
 impl Default for ClientOptions {
@@ -69,6 +71,7 @@ impl Default for ClientOptions {
             timeout: Duration::from_secs(60),
             max_in_flight: 64,
             max_response_len: 5 * 1024 * 1024,
+            compress: true,
         }
     }
 }
@@ -122,6 +125,7 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
                 max_in_flight: client.max_in_flight,
                 max_len: client.max_response_len,
                 dispatch: true,
+                compress: client.compress,
                 idle: None,
             },
         );
@@ -146,7 +150,7 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
         q: R::Request,
     ) -> Result<R::Response, RouteError<Tr::ConnectError>> {
         let conn = self.connection().await.context(ConnectSnafu)?;
-        let id = MessageId::generate(MetaRequest::default());
+        let id = MessageId::generate(MetaRequest::default(), self.client_opts.compress);
         let timeout = self.client_opts.timeout;
 
         match transit_rt::timeout::<Rt, _>(timeout, conn.call::<R>(q, id, R::ID)).await {
