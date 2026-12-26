@@ -12,8 +12,8 @@
 
 ## Documentation
 
-[the docs](docs/README.md)
+[the docs](https://codeberg.org/tendulkar/transit/wiki)
 
 ## AI Usage
 
-I am using Claude to write the proc-macros and the documentation. I read through the documentation to make sure they are clear enough. Everything else is either hand-written by a real human (me! probably) or such a tiny QoL improvement that the OG GitHub Copilot (yes, the autocomplete thing) could have done it.
+I am using Claude to write the proc-macros, the documentation, and the tests. I read through the documentation to make sure they are clear enough. Everything else is either hand-written by a real human (me! probably) or such a tiny QoL improvement that the OG GitHub Copilot (yes, the autocomplete thing) could have done it.

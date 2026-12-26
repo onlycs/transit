@@ -1,0 +1,5 @@
+error: expected `Result<T, E>`
+ --> tests/ui/route_without_result.rs:6:21
+  |
+6 |     GetUser(u64) -> String;
+  |                     ^^^^^^

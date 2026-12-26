@@ -7,13 +7,10 @@ pub(super) mod private {
 
     use snafu::NoneError;
     use transit_macros::error_shard;
-    #[cfg(target_family = "wasm")]
-    use wasm_bindgen::prelude::wasm_bindgen;
 
     /// A standard error type. Automatically included in every use of `error!`
     #[error_shard("Internal server error: {message}")]
     #[snafu(module)]
-    #[cfg_attr(target_family = "wasm", wasm_bindgen(getter_with_clone))]
     pub struct InternalError {
         /// A message for the client
         pub message: String,

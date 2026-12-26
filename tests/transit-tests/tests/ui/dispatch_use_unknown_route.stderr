@@ -1,0 +1,9 @@
+error: cannot find macro `__transit_routable_Ping` in this scope
+ --> tests/ui/dispatch_use_unknown_route.rs:5:1
+  |
+5 | / dispatch! {
+6 | |     use Ping;
+7 | | }
+  | |_^
+  |
+  = note: this error originates in the macro `dispatch` (in Nightly builds, run with -Z macro-backtrace for more info)

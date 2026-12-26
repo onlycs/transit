@@ -23,6 +23,14 @@
 
         applications = with pkgs; [
           toolchain
+          cargo-nextest
+
+          bun
+          (python3.withPackages (ps: [
+            ps.pytest
+            ps.pytest-asyncio
+          ]))
+          typescript
 
           nil
           nixd

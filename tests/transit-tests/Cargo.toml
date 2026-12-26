@@ -1,0 +1,52 @@
+[package]
+name = "transit-tests"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[features]
+# Runs the tests with the compiler's own type hashing.
+unstable = ["transit-test-proto/unstable"]
+
+[dependencies]
+async-channel = "2.5.0"
+futures.workspace = true
+piper = "0.2.5"
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync", "test-util", "time"] }
+transit-client.workspace = true
+transit-core.workspace = true
+transit-rt.workspace = true
+transit-server = { path = "../../peer/transit-server" }
+transit-test-proto = { path = "../transit-test-proto" }
+transit-tokio = { path = "../../runtime/transit-tokio" }
+transit-transport.workspace = true
+
+[dev-dependencies]
+async-net = "2.0.0"
+async-tungstenite = "0.35.0"
+backon = "1.7.1"
+camino = "1"
+cargo_metadata = "0.19.2"
+portpicker = "0.1.1"
+proptest = "1.12"
+rcgen = "0.14.12"
+rstest = "0.29.1"
+serial_test = { version = "3", features = ["file_locks"] }
+snafu.workspace = true
+tokio = { version = "1.54.1", features = ["process", "rt-multi-thread"] }
+tracing.workspace = true
+transit-async-io.workspace = true
+transit-tcp.workspace = true
+transit-tls = { workspace = true, features = ["aws-lc"] }
+transit-ws = { path = "../../transport/transit-ws" }
+trybuild = "1.0.128"
+uniffi_bindgen = "=0.31.0"
+wasm-bindgen-cli-support = "0.2.129"
+
+[lints.rust]
+# Some tests define their own protocols, and the macros gate their uniffi output
+# on this crate's `uniffi` feature.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("uniffi"))'] }
+
+[package.metadata.cargo-machete]
+ignored = ["tracing"] # Only used by InternalError!'s output.

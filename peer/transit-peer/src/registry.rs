@@ -2,6 +2,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use async_lock::RwLock;
 use futures::channel::oneshot;
+use lz4_flex::block::DecompressError;
+use snafu::{ResultExt, ensure};
 use tracing::{debug, trace, warn};
 use transit_core::frame::{Direction, MessageId, MessageIdTail};
 use transit_macros::core_error;
@@ -17,19 +19,35 @@ pub enum MessageError {
 
     #[snafu(display("service unavailable (goaway)"))]
     Goaway,
+
+    #[snafu(display("decompression failed"))]
+    Decompress { source: DecompressError },
+
+    #[snafu(display("decompressed body too long ({len} bytes)"))]
+    TooLong { len: usize },
+}
+
+/// Decompresses a body, unless it says it's longer than `max_len`.
+pub(crate) fn decompress(body: &[u8], max_len: usize) -> Response {
+    let (len, _) = lz4_flex::block::uncompressed_size(body).context(DecompressSnafu)?;
+    ensure!(len <= max_len, TooLongSnafu { len });
+
+    lz4_flex::block::decompress_size_prepended(body).context(DecompressSnafu)
 }
 
 type Response = Result<Vec<u8>, MessageError>;
 pub struct Registry {
     pub(crate) txs: RwLock<HashMap<MessageIdTail, oneshot::Sender<Response>>>,
     notify: CancellationToken,
+    max_len: usize,
 }
 
 impl Registry {
-    pub fn new(notify: CancellationToken) -> Arc<Self> {
+    pub fn new(notify: CancellationToken, max_len: usize) -> Arc<Self> {
         Arc::new(Self {
             txs: RwLock::default(),
             notify,
+            max_len,
         })
     }
 }
@@ -38,7 +56,7 @@ impl Registry {
     pub(crate) fn handle<'a>(
         self: &'a Arc<Self>,
         msgid: MessageId,
-        dframe: &'a [u8],
+        cdframe: &'a [u8],
     ) -> ArchBoxFuture<'a, ()> {
         Box::pin(async move {
             let Direction::Response(meta) = msgid.direction() else {
@@ -71,8 +89,10 @@ impl Registry {
                 Err(UnknownRouteSnafu.build())
             } else if !msgid.has_equivalent_stability() {
                 Err(StabilityMismatchSnafu.build())
+            } else if msgid.compressed() {
+                decompress(cdframe, self.max_len)
             } else {
-                Ok(dframe.to_vec())
+                Ok(cdframe.to_vec())
             };
 
             trace!(msgid = hex::encode(msgid.to_bytes()), "Received response");

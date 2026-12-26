@@ -7,7 +7,7 @@ mod flight;
 mod io;
 mod registry;
 
-use std::{io::ErrorKind, mem, pin::pin, sync::Arc, time::Duration};
+use std::{borrow::Cow, io::ErrorKind, mem, pin::pin, sync::Arc, time::Duration};
 
 use async_lock::{Semaphore, SemaphoreGuardArc};
 use futures::{
@@ -36,7 +36,7 @@ use transit_rt::{
 
 pub use crate::io::FrameIOError;
 use crate::{
-    flight::InFlightCounter,
+    flight::{InFlight, InFlightCounter},
     registry::{MessageError, Registry},
 };
 
@@ -50,6 +50,8 @@ pub struct PeerOptions {
     pub dispatch: bool,
     /// `Some` to close the connection when idle
     pub idle: Option<Idle>,
+    /// Compress responses above 512B
+    pub compress: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -132,7 +134,7 @@ impl<Q: RequestHandler> Peer<Q> {
             incoming: Arc::new(Semaphore::new(opts.max_in_flight)),
             in_flight: InFlightCounter::default(),
             requests,
-            responses: Registry::new(notify.clone()),
+            responses: Registry::new(notify.clone(), opts.max_len),
             notify: notify.clone(),
             opts,
         });
@@ -158,7 +160,7 @@ impl<Q: RequestHandler> Peer<Q> {
     }
 
     pub fn in_flight(&self) -> usize {
-        self.in_flight.count() - 1
+        self.in_flight.count()
     }
 
     pub async fn run_until_closed<F: Future>(&self, fut: F) -> Option<F::Output> {
@@ -221,6 +223,11 @@ impl<Q: RequestHandler> Peer<Q> {
         };
 
         loop {
+            let empty = pin!(self.in_flight.empty());
+            if let Either::Left((next, _)) = future::select(framejob.as_mut(), empty).await {
+                return Some(next);
+            }
+
             let wait = match *draining {
                 true => idle.goaway_grace,
                 false => idle.timeout,
@@ -228,10 +235,7 @@ impl<Q: RequestHandler> Peer<Q> {
 
             match future::select(framejob.as_mut(), pin!(Rt::sleep(wait))).await {
                 Either::Left((next, _)) => return Some(next),
-                Either::Right(_) if self.in_flight() > 0 => {
-                    *draining = false;
-                    continue;
-                }
+                Either::Right(_) if self.in_flight() > 0 => continue,
                 Either::Right(_) if *draining => return None,
                 Either::Right(_) => {
                     trace!("Connection idle, sending goaway");
@@ -246,7 +250,7 @@ impl<Q: RequestHandler> Peer<Q> {
     }
 
     async fn goaway(&self) -> Result<(), SendError> {
-        let wframe = frame::pwframe_encode(&MessageId::empty(MetaResponse::new(true, false)), &[])
+        let wframe = frame::pwframe_encode(MessageId::empty(MetaResponse::new(true, false)), &[])
             .expect("Just a message id, shouldn't be too long");
 
         self.send(wframe).await
@@ -271,12 +275,12 @@ impl<Q: RequestHandler> Peer<Q> {
             return false;
         }
 
-        let mut dframe = frame.as_slice();
-        let msgid = MessageId::from(u64::from_le_bytes(dframe.consume_array()));
+        let mut cdframe = frame.as_slice();
+        let msgid = MessageId::from(u64::from_le_bytes(cdframe.consume_array()));
 
         match msgid.direction() {
             Direction::Request(req) if req.dispatch() == self.opts.dispatch => {
-                if dframe.len() < mem::size_of::<RequestId>() {
+                if cdframe.len() < mem::size_of::<RequestId>() {
                     warn!("Request frame too short, closing connection");
                     return false;
                 }
@@ -293,7 +297,7 @@ impl<Q: RequestHandler> Peer<Q> {
             Direction::Request(_) => {
                 warn!("Got a request with the wrong dispatch bit, ignoring");
             }
-            Direction::Response(_) => self.responses.handle(msgid, dframe).await,
+            Direction::Response(_) => self.responses.handle(msgid, cdframe).await,
         }
 
         true
@@ -303,14 +307,14 @@ impl<Q: RequestHandler> Peer<Q> {
         self: Arc<Self>,
         frame: Vec<u8>,
         permit: Option<SemaphoreGuardArc>,
-        in_flight: InFlightCounter,
+        in_flight: InFlight,
     ) {
         let _permit = permit;
         let _in_flight = in_flight;
 
-        let mut dframe = frame.as_slice();
-        let mut msgid = MessageId::from(u64::from_le_bytes(dframe.consume_array()));
-        let id = u64::from_le_bytes(dframe.consume_array());
+        let mut cdframe = frame.as_slice();
+        let mut msgid = MessageId::from(u64::from_le_bytes(cdframe.consume_array()));
+        let id = u64::from_le_bytes(cdframe.consume_array());
 
         trace!(msgid = hex::encode(msgid.to_bytes()), "Received request");
 
@@ -340,37 +344,71 @@ impl<Q: RequestHandler> Peer<Q> {
                     }
                 }
             }
-            true => match self.requests.handle(id, dframe, &self).await {
-                Some(result) if PFRAME_OVERHEAD + result.len() <= self.opts.max_len => result,
-                Some(result) => {
-                    warn!(
-                        msgid = hex::encode(msgid.to_bytes()),
-                        len = result.len(),
-                        "Response too large, returning internal error"
-                    );
+            true => {
+                let dframe = if msgid.compressed() {
+                    registry::decompress(cdframe, self.opts.max_len)
+                        .ok()
+                        .map(Cow::Owned)
+                } else {
+                    Some(Cow::Borrowed(cdframe))
+                };
 
-                    self.requests
-                        .internal(
-                            id,
-                            InternalError {
-                                message: "response too large".to_string(),
-                            },
-                        )
-                        .await
-                        .unwrap_or_default()
+                match dframe {
+                    Some(dframe) => match self.requests.handle(id, dframe.as_ref(), &self).await {
+                        Some(result) if PFRAME_OVERHEAD + result.len() <= self.opts.max_len => {
+                            result
+                        }
+                        Some(result) => {
+                            warn!(
+                                msgid = hex::encode(msgid.to_bytes()),
+                                len = result.len(),
+                                "Response too large, returning internal error"
+                            );
+
+                            self.requests
+                                .internal(
+                                    id,
+                                    InternalError {
+                                        message: "response too large".to_string(),
+                                    },
+                                )
+                                .await
+                                .unwrap_or_default()
+                        }
+                        None => {
+                            msgid.set_meta(MetaResponse::new(false, true));
+                            vec![]
+                        }
+                    },
+                    None => {
+                        match self
+                            .requests
+                            .internal(
+                                id,
+                                InternalError {
+                                    message: "decompression failed".to_string(),
+                                },
+                            )
+                            .await
+                        {
+                            Some(result) => result,
+                            None => {
+                                msgid.set_meta(MetaResponse::new(false, true));
+                                vec![]
+                            }
+                        }
+                    }
                 }
-                None => {
-                    msgid.set_meta(MetaResponse::new(false, true));
-                    vec![]
-                }
-            },
+            }
             false => {
                 msgid.set_stability();
                 vec![]
             }
         };
 
-        let Ok(pwframe) = frame::pwframe_encode(&msgid, result.as_slice()) else {
+        msgid.set_compressed(self.opts.compress && !result.is_empty());
+
+        let Ok(pwframe) = frame::pwframe_encode(msgid, result.as_slice()) else {
             warn!(
                 msgid = hex::encode(msgid.to_bytes()),
                 "Response too long, dropping it"
@@ -387,6 +425,10 @@ impl<Q: RequestHandler> Peer<Q> {
 }
 
 impl<Q: RequestHandler> Peer<Q> {
+    pub fn options(&self) -> &PeerOptions {
+        &self.opts
+    }
+
     pub async fn call<R: Routable>(
         &self,
         q: R::Request,

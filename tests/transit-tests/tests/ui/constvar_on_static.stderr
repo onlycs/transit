@@ -1,0 +1,5 @@
+error: expected `const`
+ --> tests/ui/constvar_on_static.rs:6:5
+  |
+6 | pub static VERSION: u32 = 3;
+  |     ^^^^^^

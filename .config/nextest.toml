@@ -1,0 +1,18 @@
+# Run the tests with `cargo nextest run`.
+
+[profile.default]
+# Only mention tests that fail or are slow, not every one that passes.
+status-level = "slow"
+# A test that hangs (a dispatch nobody answers, say) fails instead of stalling
+# the run: flagged after 5s, killed after 10s.
+slow-timeout = { period = "5s", terminate-after = 2 }
+
+# trybuild compiles a crate per case.
+[[profile.default.overrides]]
+filter = "binary(compile_fail)"
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+# These build the test protocol and generate bindings from it first.
+[[profile.default.overrides]]
+filter = "binary(bindings)"
+slow-timeout = { period = "60s", terminate-after = 5 }

@@ -1,0 +1,30 @@
+error[E0277]: the trait bound `NotFound: From<InternalError>` is not satisfied
+  --> tests/ui/route_with_shard_error.rs:9:1
+   |
+ 9 | / route! {
+10 | |     GetUser(u64) -> Result<String, NotFound>;
+11 | | }
+   | |_^ unsatisfied trait bound
+   |
+help: the trait `From<InternalError>` is not implemented for `NotFound`
+  --> tests/ui/route_with_shard_error.rs:5:1
+   |
+ 5 | / error! {
+ 6 | |     NotFound("not found");
+   | |____________^
+help: the trait `FromInternal` is conditionally implemented for `Result<T, E>`
+  --> $WORKSPACE/core/transit-core/src/route.rs
+   |
+   | impl<T, E: From<InternalError>> FromInternal for Result<T, E> {
+   | ^^^^^^^^^^^-------------------^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |            |
+   |            unsatisfied requirement introduced here: `_: From<InternalError>`
+   = note: required for `Result<String, NotFound>` to implement `FromInternal`
+note: required by a bound in `transit_core::Routable::Response`
+  --> $WORKSPACE/core/transit-core/src/route.rs
+   |
+   | pub trait Routable {
+...
+   |     type Response: Encode + DecodeOwned + TypeHash + FromInternal + Send + Sync + 'static;
+   |                                                      ^^^^^^^^^^^^ required by this bound in `Routable::Response`
+   = note: this error originates in the macro `route` which comes from the expansion of the macro `error` (in Nightly builds, run with -Z macro-backtrace for more info)

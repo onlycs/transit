@@ -14,3 +14,6 @@ xxhash-rust = { version = "=0.8.19", features = ["const_xxh3"] }
 default = ["stable"]
 stable = ["dep:type-signature"]
 unstable = []
+
+[dev-dependencies]
+rstest = "0.29.1"

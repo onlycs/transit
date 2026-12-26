@@ -9,7 +9,7 @@ repository.workspace = true
 [features]
 default = ["stable"]
 nightly = ["snafu/unstable-provider-api"]
-unstable = ["nightly", "transit-reflect/unstable", "transit-macros/unstable"]
+unstable = ["transit-reflect/unstable", "transit-macros/unstable"]
 wasm = ["dep:wasm-bindgen", "dep:tsify", "dep:serde", "futures-not-send"]
 futures-not-send = ["transit-rt/futures-not-send"]
 uniffi = ["dep:uniffi"]
@@ -31,6 +31,11 @@ uniffi = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 tsify = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
+lz4_flex.workspace = true
+
+[dev-dependencies]
+proptest = "1.12.0"
+rstest = "0.29.1"
 
 [package.metadata.cargo-machete]
-ignored = ["tsify"] # Only used by #[error_shard]'s output on wasm.
+ignored = ["tsify", "wasm-bindgen"] # Only used by #[error_shard]'s output on wasm.
