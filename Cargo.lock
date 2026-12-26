@@ -2354,7 +2354,7 @@ dependencies = [
 
 [[package]]
 name = "transit-async-io"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-executor",
  "async-io",
@@ -2363,7 +2363,7 @@ dependencies = [
 
 [[package]]
 name = "transit-client"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -2381,7 +2381,7 @@ dependencies = [
 
 [[package]]
 name = "transit-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "bilge",
  "bitcode",
@@ -2404,7 +2404,7 @@ dependencies = [
 
 [[package]]
 name = "transit-ffi"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "snafu",
  "tracing",
@@ -2419,7 +2419,7 @@ dependencies = [
 
 [[package]]
 name = "transit-macros"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "heck",
  "itertools",
@@ -2430,7 +2430,7 @@ dependencies = [
 
 [[package]]
 name = "transit-peer"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -2447,7 +2447,7 @@ dependencies = [
 
 [[package]]
 name = "transit-reflect"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "rstest",
  "type-signature",
@@ -2456,7 +2456,7 @@ dependencies = [
 
 [[package]]
 name = "transit-rt"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "event-listener",
  "futures",
@@ -2464,7 +2464,7 @@ dependencies = [
 
 [[package]]
 name = "transit-server"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-lock",
  "bitcode",
@@ -2480,7 +2480,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tcp"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-net",
  "transit-rt",
@@ -2489,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "transit-test-proto"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-trait",
  "transit-core",
@@ -2502,7 +2502,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tests"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-channel",
  "async-net",
@@ -2538,7 +2538,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tls"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "futures-rustls",
  "rustls",
@@ -2553,7 +2553,7 @@ dependencies = [
 
 [[package]]
 name = "transit-tokio"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "tokio",
  "transit-rt",
@@ -2561,7 +2561,7 @@ dependencies = [
 
 [[package]]
 name = "transit-transport"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "futures",
  "snafu",
@@ -2570,7 +2570,7 @@ dependencies = [
 
 [[package]]
 name = "transit-wasm"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async_io_stream",
  "futures",
@@ -2593,7 +2593,7 @@ dependencies = [
 
 [[package]]
 name = "transit-ws"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "async-tungstenite",
  "futures",

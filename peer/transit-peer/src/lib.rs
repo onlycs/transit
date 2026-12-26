@@ -172,11 +172,9 @@ impl<Q: RequestHandler> Peer<Q> {
     }
 
     async fn read<Rt: Runtime, R: AsyncRead + Unpin + ArchSend>(self: Arc<Self>, mut read: R) {
-        let mut draining = false;
-
         let job = async {
             loop {
-                let Some(next) = self.next::<Rt, _>(&mut read, &mut draining).await else {
+                let Some(next) = self.next::<Rt, _>(&mut read).await else {
                     trace!("Connection idle, closing");
                     return true;
                 };
@@ -214,7 +212,6 @@ impl<Q: RequestHandler> Peer<Q> {
     async fn next<Rt: Runtime, R: AsyncRead + Unpin + ArchSend>(
         &self,
         read: &mut R,
-        draining: &mut bool,
     ) -> Option<Result<Vec<u8>, FrameIOError>> {
         let mut framejob = pin!(io::next::<Rt, _>(read, self.opts.max_len));
 
@@ -222,13 +219,15 @@ impl<Q: RequestHandler> Peer<Q> {
             return Some(framejob.await);
         };
 
+        let mut draining = false;
+
         loop {
             let empty = pin!(self.in_flight.empty());
             if let Either::Left((next, _)) = future::select(framejob.as_mut(), empty).await {
                 return Some(next);
             }
 
-            let wait = match *draining {
+            let wait = match draining {
                 true => idle.goaway_grace,
                 false => idle.timeout,
             };
@@ -236,10 +235,10 @@ impl<Q: RequestHandler> Peer<Q> {
             match future::select(framejob.as_mut(), pin!(Rt::sleep(wait))).await {
                 Either::Left((next, _)) => return Some(next),
                 Either::Right(_) if self.in_flight() > 0 => continue,
-                Either::Right(_) if *draining => return None,
+                Either::Right(_) if draining => return None,
                 Either::Right(_) => {
                     trace!("Connection idle, sending goaway");
-                    *draining = true;
+                    draining = true;
 
                     if self.goaway().await.is_err() {
                         return None;
