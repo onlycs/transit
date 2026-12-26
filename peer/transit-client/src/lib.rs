@@ -11,11 +11,11 @@
 pub mod connection;
 pub mod dispatch;
 
-use std::{marker, sync::Arc, time::Duration};
+use std::{marker, panic::AssertUnwindSafe, sync::Arc, time::Duration};
 
 use async_lock::{Mutex, RwLock};
 use snafu::{AsErrorSource, prelude::*};
-use tracing::{debug, info};
+use tracing::{debug, error, info};
 use transit_core::{
     __private::DispatchTx,
     Dispatch, InternalSnafu, Route,
@@ -131,7 +131,9 @@ impl<Rt: Runtime, Tr: ClientTransport> TransitClient<Rt, Tr> {
 
             let handlers = on_close.read().await.clone();
             for handler in handlers {
-                handler();
+                if std::panic::catch_unwind(AssertUnwindSafe(|| handler())).is_err() {
+                    error!("On close handler panicked");
+                }
             }
         });
 

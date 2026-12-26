@@ -1,0 +1,5 @@
+error: #[record] needs a struct with named fields
+ --> tests/ui/record_tuple_struct.rs:6:1
+  |
+6 | pub struct Id(u64);
+  | ^^^^^^^^^^^^^^^^^^^

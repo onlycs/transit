@@ -1,0 +1,5 @@
+error: expected `no_debug` or nothing
+ --> tests/ui/record_unknown_option.rs:5:10
+  |
+5 | #[record(no_debugg)]
+  |          ^^^^^^^^^

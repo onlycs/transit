@@ -7,6 +7,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+event-listener = "5"
 async-lock.workspace = true
 bitcode.workspace = true
 futures.workspace = true

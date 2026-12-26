@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core/*", "ffi/*", "runtime/*", "transport/*", "peer/*"]
+members = ["core/*", "ffi/*", "runtime/*", "transport/*", "peer/*", "tests/*"]
 exclude = ["examples/idp-proto"]
 
 [workspace.package]

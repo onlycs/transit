@@ -35,5 +35,5 @@ nightly = [
     "snafu/unstable-provider-api",
 ]
 
-# [package.metadata.docs.rs]
-# targets = ["wasm32-unknown-unknown"]
+[package.metadata.docs.rs]
+targets = ["wasm32-unknown-unknown"]

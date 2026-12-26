@@ -188,8 +188,11 @@ pub fn begin_logging(level: LogLevel) {
 /// Why [`connect`] failed.
 #[derive(Snafu, Debug, Error)]
 pub enum ConnectError {
-    #[snafu(display("{display}"))]
-    Inner { display: String, report: String },
+    #[snafu(display("{source}"))]
+    Inner {
+        #[snafu(source(false))]
+        source: TransitError,
+    },
 }
 
 #[uniffi::export]
@@ -197,14 +200,14 @@ impl ConnectError {
     /// A one-line message.
     pub fn display(&self) -> String {
         match self {
-            Self::Inner { display, .. } => display.clone(),
+            Self::Inner { source } => source.display.clone(),
         }
     }
 
     /// A full report, with every cause.
     pub fn report(&self) -> String {
         match self {
-            Self::Inner { report, .. } => report.clone(),
+            Self::Inner { source } => source.report.clone(),
         }
     }
 }
@@ -212,8 +215,7 @@ impl ConnectError {
 impl ConnectError {
     fn new<T: fmt::Display + std::error::Error>(value: T) -> Self {
         Self::Inner {
-            display: format!("{value}"),
-            report: snafu::Report::from_error(&value).to_string(),
+            source: value.into(),
         }
     }
 }

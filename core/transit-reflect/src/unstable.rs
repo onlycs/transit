@@ -42,12 +42,12 @@ fn hash_of(id: TypeId) -> u64 {
         return h;
     }
 
-    let k = id.info().kind;
+    let k = id.info();
     match k {
         // primitive types
         TypeKind::Bool => PRIMITIVE_START,
         TypeKind::Char => PRIMITIVE_START + 1,
-        TypeKind::Str(_) => PRIMITIVE_START + 2,
+        TypeKind::Str => PRIMITIVE_START + 2,
         TypeKind::Int => {
             match_against!(
                 id => INT_START;
@@ -102,7 +102,7 @@ fn hash_of(id: TypeId) -> u64 {
         }
 
         // variable types
-        TypeKind::DynTrait(_) => panic!("I refuse to deal with dyn Traits"),
+        TypeKind::DynTrait => panic!("I refuse to deal with dyn Traits"),
         TypeKind::Enum => {
             let variants = id.variants();
             let mut hb = Hasher::new(ENUM);
