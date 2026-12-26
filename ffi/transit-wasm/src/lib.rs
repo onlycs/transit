@@ -5,7 +5,7 @@
 //! [browser guide].
 //!
 //! [transit]: https://codeberg.org/tendulkar/transit
-//! [browser guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/client-browser.md
+//! [browser guide]: https://codeberg.org/tendulkar/transit/wiki/client-browser
 
 /// The browser's WebSocket, as a transport.
 pub mod client;

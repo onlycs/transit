@@ -7,7 +7,7 @@
 //! dispatche. See the [uniffi guide].
 //!
 //! [transit]: https://codeberg.org/tendulkar/transit
-//! [uniffi guide]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/client-uniffi.md
+//! [uniffi guide]: https://codeberg.org/tendulkar/transit/wiki/client-uniffi
 
 use std::{self, fmt, sync::Arc};
 

@@ -16,7 +16,7 @@
 //! on a route when their types match. See [stability].
 //!
 //! [transit]: https://codeberg.org/tendulkar/transit
-//! [stability]: https://codeberg.org/tendulkar/transit/src/branch/main/docs/stability.md
+//! [stability]: https://codeberg.org/tendulkar/transit/wiki/stability
 
 #[cfg(not(any(feature = "stable", feature = "unstable")))]
 compile_error!("Must enable either (default) `stable` or `unstable`");

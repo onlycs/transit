@@ -12,7 +12,7 @@
 
 ## Documentation
 
-[the docs](docs/README.md)
+[the docs](https://codeberg.org/tendulkar/transit/wiki)
 
 ## AI Usage
 
