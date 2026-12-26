@@ -75,7 +75,7 @@ import { on_notify, route_subscribe } from "./pkg/my_proto.js";
 
 const tx = await on_notify(transit, async (message) => {
   console.log("got", message);
-  return { Ok: null };
+  return { Ok: undefined };
 });
 
 await route_subscribe(transit, { topic: "news", notify: tx });

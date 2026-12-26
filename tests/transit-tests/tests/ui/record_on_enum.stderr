@@ -1,0 +1,5 @@
+error: expected `struct`
+ --> tests/ui/record_on_enum.rs:6:5
+  |
+6 | pub enum Shape {
+  |     ^^^^

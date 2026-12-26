@@ -36,7 +36,7 @@ use transit_rt::{
 
 pub use crate::io::FrameIOError;
 use crate::{
-    flight::InFlightCounter,
+    flight::{InFlight, InFlightCounter},
     registry::{MessageError, Registry},
 };
 
@@ -158,7 +158,7 @@ impl<Q: RequestHandler> Peer<Q> {
     }
 
     pub fn in_flight(&self) -> usize {
-        self.in_flight.count() - 1
+        self.in_flight.count()
     }
 
     pub async fn run_until_closed<F: Future>(&self, fut: F) -> Option<F::Output> {
@@ -221,6 +221,11 @@ impl<Q: RequestHandler> Peer<Q> {
         };
 
         loop {
+            let empty = pin!(self.in_flight.empty());
+            if let Either::Left((next, _)) = future::select(framejob.as_mut(), empty).await {
+                return Some(next);
+            }
+
             let wait = match *draining {
                 true => idle.goaway_grace,
                 false => idle.timeout,
@@ -228,10 +233,7 @@ impl<Q: RequestHandler> Peer<Q> {
 
             match future::select(framejob.as_mut(), pin!(Rt::sleep(wait))).await {
                 Either::Left((next, _)) => return Some(next),
-                Either::Right(_) if self.in_flight() > 0 => {
-                    *draining = false;
-                    continue;
-                }
+                Either::Right(_) if self.in_flight() > 0 => continue,
                 Either::Right(_) if *draining => return None,
                 Either::Right(_) => {
                     trace!("Connection idle, sending goaway");
@@ -303,7 +305,7 @@ impl<Q: RequestHandler> Peer<Q> {
         self: Arc<Self>,
         frame: Vec<u8>,
         permit: Option<SemaphoreGuardArc>,
-        in_flight: InFlightCounter,
+        in_flight: InFlight,
     ) {
         let _permit = permit;
         let _in_flight = in_flight;

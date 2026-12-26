@@ -1,0 +1,5 @@
+error: expected `enum`
+ --> tests/ui/oneof_on_struct.rs:6:5
+  |
+6 | pub struct User {
+  |     ^^^^^^

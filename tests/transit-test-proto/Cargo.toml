@@ -1,0 +1,32 @@
+[package]
+name = "transit-test-proto"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+# Laid out the way docs/protocol.md says to, so the bindings tests build what a
+# user would.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+uniffi = ["dep:uniffi", "dep:transit-ffi", "dep:async-trait", "transit-core/uniffi"]
+unstable = ["transit-core/unstable"]
+
+[dependencies]
+transit-core.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+async-trait = { version = "0.1", optional = true }
+transit-ffi = { path = "../../ffi/transit-ffi", optional = true }
+uniffi = { workspace = true, optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+transit-core = { workspace = true, features = ["wasm"] }
+transit-wasm = { path = "../../ffi/transit-wasm" }
+tsify.workspace = true
+wasm-bindgen.workspace = true
+
+[package.metadata.cargo-machete]
+# Only used by the macros' output.
+ignored = ["async-trait", "transit-ffi", "transit-wasm", "tsify", "wasm-bindgen"]
