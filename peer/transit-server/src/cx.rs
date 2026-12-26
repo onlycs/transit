@@ -65,7 +65,7 @@ impl<S: Send + Sync + 'static> TransitClientHandle<S> {
         tx: D::Tx,
         q: D::Request,
     ) -> Result<D::Response, ConnectionError> {
-        let id = MessageId::generate(MetaRequest::new(true));
+        let id = MessageId::generate(MetaRequest::new(true), self.peer.options().compress);
         self.peer.call::<D>(q, id, tx.id()).await
     }
 

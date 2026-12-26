@@ -33,6 +33,7 @@ pub(crate) async fn handle<Rt: Runtime, Tr: ServerTransport, S: Send + Sync + 's
             max_in_flight: serve_opts.max_in_flight,
             max_len: serve_opts.max_frame_len,
             dispatch: false,
+            compress: serve_opts.compress,
             idle: Some(Idle {
                 timeout: serve_opts.idle_timeout,
                 goaway_grace: serve_opts.goaway_grace,

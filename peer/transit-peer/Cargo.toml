@@ -12,6 +12,7 @@ async-lock.workspace = true
 bitcode.workspace = true
 futures.workspace = true
 hex.workspace = true
+lz4_flex.workspace = true
 snafu.workspace = true
 tracing.workspace = true
 transit-core.workspace = true

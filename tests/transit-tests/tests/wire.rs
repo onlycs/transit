@@ -21,7 +21,7 @@ async fn raw(net: &MemNet) -> MemStream {
 }
 
 fn request() -> MessageId {
-    MessageId::generate(MetaRequest::new(false))
+    MessageId::generate(MetaRequest::new(false), false)
 }
 
 /// Reads one response: its message id, and its body.
@@ -34,6 +34,15 @@ async fn response(io: &mut MemStream) -> (MessageId, Vec<u8>) {
 
     let body = frame.split_off(8);
     (MessageId::try_from(frame.as_slice()).unwrap(), body)
+}
+
+/// Sets the compressed bit of a frame whose body isn't.
+fn mark_compressed(mut wframe: Vec<u8>) -> Vec<u8> {
+    let id = size_of::<FrameLen>()..size_of::<FrameLen>() + size_of::<MessageId>();
+    let mut msgid = MessageId::try_from(&wframe[id.clone()]).unwrap();
+    msgid.set_compressed(true);
+    wframe[id].copy_from_slice(&msgid.to_bytes());
+    wframe
 }
 
 /// Whether the server hangs up without answering.
@@ -107,7 +116,7 @@ async fn a_request_going_the_wrong_way_is_ignored() {
     let server = Server::start(ServeOptions::default());
     let mut io = raw(&server.net).await;
 
-    let wrong_way = MessageId::generate(MetaRequest::new(true));
+    let wrong_way = MessageId::generate(MetaRequest::new(true), false);
     io.write_all(&qwframe_encode(wrong_way, Echo::ID, []).unwrap())
         .await
         .unwrap();
@@ -161,7 +170,12 @@ async fn a_frame_that_never_finishes_times_out() {
 }
 
 proptest! {
-    #![proptest_config(ProptestConfig::with_cases(64))]
+    #![proptest_config(ProptestConfig {
+        cases: 64,
+        // Each step that still fails prints its panic.
+        max_shrink_iters: 16,
+        ..ProptestConfig::default()
+    })]
 
     #[test]
     fn random_bytes_never_take_the_server_down(
@@ -178,7 +192,8 @@ proptest! {
             let server = Server::start(ServeOptions::default());
 
             // Noise from the first byte, and noise in a well-formed frame.
-            for bytes in [bytes, qwframe_encode(request(), Echo::ID, body).unwrap()] {
+            let frame = qwframe_encode(request(), Echo::ID, body).unwrap();
+            for bytes in [bytes, mark_compressed(frame.clone()), frame] {
                 let mut io = raw(&server.net).await;
                 io.write_all(&bytes).await.unwrap();
                 io.close().await.unwrap();

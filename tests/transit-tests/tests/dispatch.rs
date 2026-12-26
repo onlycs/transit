@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use transit_client::ClientOptions;
-use transit_tests::{Client, Server, proto::*, quick_idle};
+use transit_tests::{Client, Server, panic_quietly, proto::*, quick_idle};
 
 async fn ping_handler(client: &Client) -> PingTx {
     client
@@ -39,7 +39,7 @@ async fn a_panicking_handler_answers_with_an_internal_error() {
     let server = Server::start(Default::default());
     let client = server.connect(ClientOptions::default()).await;
     let tx = client
-        .dispatch::<Boom, _, _>(|()| async move { panic!("the handler panicked on purpose") })
+        .dispatch::<Boom, _, _>(|()| async move { panic_quietly() })
         .await;
 
     let outcome = client.route::<BoomOnce>(tx).await.unwrap().unwrap();

@@ -40,6 +40,9 @@ pub struct ServeOptions {
 
     /// How long a closing connection keeps reading. Defaults to 5s.
     pub goaway_grace: Duration,
+
+    /// Compress dispatches and responses above 512B. True by default
+    pub compress: bool,
 }
 
 impl Default for ServeOptions {
@@ -50,6 +53,7 @@ impl Default for ServeOptions {
             max_connections: 512,
             idle_timeout: Duration::from_secs(60),
             goaway_grace: Duration::from_secs(5),
+            compress: true,
         }
     }
 }

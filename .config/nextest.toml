@@ -1,6 +1,8 @@
 # Run the tests with `cargo nextest run`.
 
 [profile.default]
+# Only mention tests that fail or are slow, not every one that passes.
+status-level = "slow"
 # A test that hangs (a dispatch nobody answers, say) fails instead of stalling
 # the run: flagged after 5s, killed after 10s.
 slow-timeout = { period = "5s", terminate-after = 2 }

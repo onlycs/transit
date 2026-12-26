@@ -48,6 +48,14 @@ dispatch! {
     Boom() -> Result<(), TestError>;
     // the client's handler sleeps for this many milliseconds
     Slow(u64) -> Result<(), TestError>;
+    // answers with the text it was sent
+    Say(String) -> Result<String, TestError>;
+}
+
+#[record]
+pub struct SayCall {
+    pub tx: SayTx,
+    pub text: String,
 }
 
 /// What happened to a dispatch the server sent.
@@ -82,6 +90,10 @@ route! {
     SlowLater(SlowCall) -> Result<(), TestError>;
     // dispatches twice at once, and says what happened to each
     SlowPair(SlowCall) -> Result<Vec<Outcome>, TestError>;
+    // dispatches this text, and answers with what came back
+    SayOnce(SayCall) -> Result<String, TestError>;
+    // answers with how many bytes it was sent
+    Length(String) -> Result<u64, TestError>;
     // answers with this many bytes
     Big(u32) -> Result<String, TestError>;
     // not in the server's router

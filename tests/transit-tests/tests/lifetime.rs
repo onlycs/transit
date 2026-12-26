@@ -4,7 +4,7 @@ use std::{sync::Arc, time::Duration};
 
 use tokio::sync::watch;
 use transit_client::ClientOptions;
-use transit_tests::{Server, proto::*, quick_idle};
+use transit_tests::{Server, panic_quietly, proto::*, quick_idle};
 
 #[tokio::test]
 async fn run_until_closed_returns_when_the_client_goes_away() {
@@ -48,9 +48,7 @@ async fn a_panicking_on_close_handler_doesnt_stop_the_others() {
 
     let closes = Arc::new(watch::Sender::new(0));
     let counter = Arc::clone(&closes);
-    client
-        .on_close(|| panic!("the handler panicked on purpose"))
-        .await;
+    client.on_close(|| panic_quietly()).await;
     client
         .on_close(move || counter.send_modify(|closes| *closes += 1))
         .await;

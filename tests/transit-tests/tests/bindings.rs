@@ -51,7 +51,11 @@ fn impatient() -> ServeOptions {
 fn build(args: &[&str]) -> Utf8PathBuf {
     let mut cargo = std::process::Command::new(env!("CARGO"));
     cargo
-        .args(["build", "--message-format=json-render-diagnostics"])
+        .args([
+            "build",
+            "--quiet",
+            "--message-format=json-render-diagnostics",
+        ])
         .args(["--package", "transit-test-proto"])
         .args(args)
         // If the compiler crashes, it shouldn't leave a report in the repo.
@@ -78,7 +82,8 @@ fn build(args: &[&str]) -> Utf8PathBuf {
     library.expect("cargo didn't build a library")
 }
 
-/// Building with the `unstable` feature, the way docs/protocol.md has it.
+/// Building with the `unstable` feature, the way the wiki's protocol page has
+/// it.
 #[rstest]
 #[case::native(&["--features", "unstable"])]
 #[case::uniffi(&["--features", "unstable uniffi"])]
@@ -91,7 +96,8 @@ fn builds_with_unstable_hashing(#[case] args: &[&str]) {
 
 async fn succeeds(command: &mut Command) {
     let status = command.kill_on_drop(true).status().await.unwrap();
-    assert!(status.success(), "{command:?} failed");
+    let program = command.as_std().get_program().display();
+    assert!(status.success(), "{program} failed");
 }
 
 const WASM: &str = "wasm32-unknown-unknown";
@@ -133,7 +139,7 @@ async fn browser() {
 
     succeeds(
         Command::new("bun")
-            .arg("test")
+            .args(["test", "--only-failures"])
             .current_dir(BROWSER)
             .env("SERVER", format!("ws://{addr}/api"))
             .env("IMPATIENT_SERVER", format!("ws://{impatient_addr}/api")),
@@ -180,7 +186,14 @@ async fn python() {
 
     succeeds(
         Command::new("python3")
-            .args(["-m", "pytest", "-p", "no:cacheprovider"])
+            .args([
+                "-m",
+                "pytest",
+                "-qq",
+                "--tb=short",
+                "-p",
+                "no:cacheprovider",
+            ])
             .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/python"))
             .env("PYTHONPATH", path)
             .env("PYTHONDONTWRITEBYTECODE", "1")

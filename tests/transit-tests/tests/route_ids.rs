@@ -1,5 +1,5 @@
 //! Route ids: the same for the same definition, different for any change. See
-//! `docs/stability.md`.
+//! the wiki's stability page.
 
 use rstest::rstest;
 use transit_core::route::RouteExt;

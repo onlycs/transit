@@ -53,3 +53,8 @@ pub fn quick_idle() -> ServeOptions {
         ..ServeOptions::default()
     }
 }
+
+/// Panics without printing anything, for handlers that are meant to.
+pub fn panic_quietly() -> ! {
+    std::panic::resume_unwind(Box::new("on purpose"))
+}

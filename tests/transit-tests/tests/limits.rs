@@ -12,7 +12,12 @@ async fn a_request_over_max_frame_len_closes_the_connection() {
         max_frame_len: 1024,
         ..ServeOptions::default()
     });
-    let client = server.connect(ClientOptions::default()).await;
+    let client = server
+        .connect(ClientOptions {
+            compress: false,
+            ..ClientOptions::default()
+        })
+        .await;
 
     let reply = client.route::<Echo>("x".repeat(2048)).await;
     assert!(matches!(reply, Err(RouteError::Inner { .. })), "{reply:?}");
@@ -40,7 +45,10 @@ async fn a_response_over_max_frame_len_becomes_an_internal_error() {
 
 #[tokio::test]
 async fn a_response_over_max_response_len_closes_the_connection() {
-    let server = Server::start(ServeOptions::default());
+    let server = Server::start(ServeOptions {
+        compress: false,
+        ..ServeOptions::default()
+    });
     let client = server
         .connect(ClientOptions {
             max_response_len: 1024,

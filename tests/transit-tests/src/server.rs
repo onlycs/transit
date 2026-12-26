@@ -3,9 +3,10 @@
 use std::{sync::Arc, time::Duration};
 
 use tokio::sync::watch;
+use transit_core::InternalError;
 use transit_server::{cx::TransitCx, router::Router};
 
-use crate::proto::*;
+use crate::{panic_quietly, proto::*};
 
 /// What the server's handlers have seen.
 pub struct State {
@@ -38,6 +39,8 @@ pub fn router(state: Arc<State>) -> Arc<Router<State>> {
         .route::<SlowOnce, _>(slow_once)
         .route::<SlowLater, _>(slow_later)
         .route::<SlowPair, _>(slow_pair)
+        .route::<SayOnce, _>(say_once)
+        .route::<Length, _>(length)
         .route::<Big, _>(big)
         .build()
 }
@@ -59,7 +62,7 @@ async fn fail(_: TransitCx<State>, (): ()) -> Result<(), TestError> {
 }
 
 async fn panic(_: TransitCx<State>, (): ()) -> Result<(), TestError> {
-    panic!("the handler panicked on purpose")
+    panic_quietly()
 }
 
 async fn sleep(_: TransitCx<State>, millis: u64) -> Result<(), TestError> {
@@ -128,6 +131,20 @@ async fn slow_pair(cx: TransitCx<State>, call: SlowCall) -> Result<Vec<Outcome>,
     );
 
     Ok(vec![outcome(a), outcome(b)])
+}
+
+async fn say_once(cx: TransitCx<State>, call: SayCall) -> Result<String, TestError> {
+    match cx.client().dispatch::<Say>(call.tx, call.text).await {
+        Ok(reply) => reply,
+        Err(error) => Err(InternalError {
+            message: error.to_string(),
+        }
+        .into()),
+    }
+}
+
+async fn length(_: TransitCx<State>, text: String) -> Result<u64, TestError> {
+    Ok(text.len() as u64)
 }
 
 async fn big(_: TransitCx<State>, len: u32) -> Result<String, TestError> {

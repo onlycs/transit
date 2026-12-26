@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 publish = false
 
-# Laid out the way docs/protocol.md says to, so the bindings tests build what a
+# Laid out the way the wiki's protocol page says to, so the bindings tests build what a
 # user would.
 [lib]
 crate-type = ["rlib", "cdylib"]
